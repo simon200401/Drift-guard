@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,10 @@ MCP_SCRIPT = REPO_ROOT / "mcp_server.py"
 SKILL_DIR = REPO_ROOT / "skill"
 HOOK_SCRIPT = REPO_ROOT / "adapters" / "hook_runner.py"
 PYTHON_BIN = sys.executable
+
+
+def _hook_cmd(host: str, event: str) -> str:
+    return f"{shlex.quote(PYTHON_BIN)} {shlex.quote(str(HOOK_SCRIPT))} --host {host} --event {event}"
 
 
 def _find_cli(name: str) -> str | None:
@@ -99,7 +104,7 @@ def install_gemini(with_hooks: bool, dry_run: bool) -> None:
                         {
                             "name": "drift-guard-before",
                             "type": "command",
-                            "command": f"{PYTHON_BIN} {HOOK_SCRIPT} --host gemini --event before",
+                            "command": _hook_cmd("gemini", "before"),
                             "timeout": 5000,
                         }
                     ],
@@ -112,7 +117,7 @@ def install_gemini(with_hooks: bool, dry_run: bool) -> None:
                         {
                             "name": "drift-guard-after",
                             "type": "command",
-                            "command": f"{PYTHON_BIN} {HOOK_SCRIPT} --host gemini --event after",
+                            "command": _hook_cmd("gemini", "after"),
                             "timeout": 45000,
                         }
                     ],
@@ -151,7 +156,7 @@ def install_codex(with_hooks: bool, dry_run: bool) -> None:
                         {
                             "name": "drift-guard-stop",
                             "type": "command",
-                            "command": f"{PYTHON_BIN} {HOOK_SCRIPT} --host codex --event after",
+                            "command": _hook_cmd("codex", "after"),
                             "timeout": 45000,
                         }
                     ],
@@ -185,7 +190,7 @@ def install_antigravity(with_hooks: bool, dry_run: bool) -> None:
             "PreInvocation": [
                 {
                     "type": "command",
-                    "command": f"{PYTHON_BIN} {HOOK_SCRIPT} --host antigravity --event pre_invocation",
+                    "command": _hook_cmd("antigravity", "pre_invocation"),
                     "timeout": 5,
                 }
             ]

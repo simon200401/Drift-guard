@@ -240,10 +240,20 @@ class DriftGuardEngine:
             p.current_branch = judge.branch_topic or p.current_branch or "偏离分支"
             p.branch_turns += 1
 
+            # Sliding-window interleaved-drift check: last 5 substantive (non-meta) turns since window_reset_turn + current turn (= 6 turns)
+            substantive_after_reset = [
+                h for h in self.history
+                if int(h.get("turn", 0)) > p.window_reset_turn and h.get("turn_type") != "meta"
+            ]
+            recent_5 = substantive_after_reset[-5:]
+            window_drifts = sum(1 for h in recent_5 if h.get("turn_type") == "drift_or_spin") + 1
+            interleaved_hit = window_drifts >= 4
+
             snoozed = p.snooze_until_turn is not None and turn <= p.snooze_until_turn
             in_cooldown = p.last_alert_turn is not None and (turn - p.last_alert_turn) < 4
             hit_threshold = (
                 p.consecutive_drift_turns >= self.drift_threshold
+                or interleaved_hit
                 or (judge.vague_pref_hijack and p.consecutive_drift_turns >= self.vague_pref_threshold)
             )
             # Detect when user ignored a red alert and kept pushing the new branch for 2 more turns
@@ -277,10 +287,17 @@ class DriftGuardEngine:
                     )
                 elif not in_cooldown:
                     p.last_alert_turn = turn
-                    nudge = (
-                        judge.suggested_nudge
-                        or f"我们在「{p.current_branch}」上已连续停留 {p.consecutive_drift_turns} 轮，核心目标暂无推进。要把它记入待办回主线，还是确认改方向？"
-                    )
+                    if interleaved_hit and p.consecutive_drift_turns < self.drift_threshold:
+                        default_nudge = (
+                            f"最近 6 轮实质讨论中有 {window_drifts} 轮停留在「{p.current_branch}」等支线，核心推进偏慢。"
+                            "要把支线记入备忘回主线，还是确认切方向？"
+                        )
+                    else:
+                        default_nudge = (
+                            f"我们在「{p.current_branch}」上已连续停留 {p.consecutive_drift_turns} 轮，核心目标暂无推进。"
+                            "要把它记入待办回主线，还是确认改方向？"
+                        )
+                    nudge = judge.suggested_nudge or default_nudge
                     alerts.append(
                         GuardianAlert(
                             kind="drift_or_spin",
@@ -297,23 +314,51 @@ class DriftGuardEngine:
                     )
             else:
                 p.status_light = "yellow"
+                # Tasteful, sparse presence cue once when first reaching 2 stalled turns (not snoozed, not spamming)
+                yellow_cooldown = p.last_yellow_hint_turn is not None and (turn - p.last_yellow_hint_turn) < 4
+                if p.consecutive_drift_turns == 2 and not snoozed and not yellow_cooldown:
+                    p.last_yellow_hint_turn = turn
+                    alerts.append(
+                        GuardianAlert(
+                            kind="drift_yellow_hint",
+                            severity="info",
+                            title="支线轻提示",
+                            message=f"已进入支线「{p.current_branch}」（主线停滞 2 轮），继续聊可随时回主线。",
+                            branch_topic=p.current_branch,
+                            actions=[],
+                        )
+                    )
 
         return alerts
 
     # --- User decision handlers (Decision belongs to the user) ---
 
     def lock_goal(self, turn: int, updated_goal: dict[str, Any] | None = None) -> None:
+        was_locked = self.ledger.goal.status == "locked"
+        old_core = self.ledger.goal.core_purpose
         if updated_goal:
-            self.ledger.goal.core_purpose = updated_goal.get("core_purpose", self.ledger.goal.core_purpose)
-            if "secondary" in updated_goal:
+            new_core = str(updated_goal.get("core_purpose") or "").strip()
+            if new_core:
+                self.ledger.goal.core_purpose = new_core
+            if updated_goal.get("secondary") is not None:
                 self.ledger.goal.secondary = list(updated_goal["secondary"])
-            if "constraints" in updated_goal:
+            if updated_goal.get("constraints") is not None:
                 self.ledger.goal.constraints = list(updated_goal["constraints"])
-            if "non_goals" in updated_goal:
+            if updated_goal.get("non_goals") is not None:
                 self.ledger.goal.non_goals = list(updated_goal["non_goals"])
         self.ledger.goal.status = "locked"
+        action_name = (
+            "user_updated_locked_goal"
+            if was_locked and old_core and old_core != self.ledger.goal.core_purpose
+            else "user_locked_goal"
+        )
         self.ledger.goal.change_log.append(
-            GoalChangeEntry(turn=turn, action="user_locked_goal", to_value=self.ledger.goal.core_purpose)
+            GoalChangeEntry(
+                turn=turn,
+                action=action_name,
+                from_value=old_core if action_name == "user_updated_locked_goal" else "",
+                to_value=self.ledger.goal.core_purpose,
+            )
         )
 
     def apply_user_decision(
@@ -322,11 +367,15 @@ class DriftGuardEngine:
         action_id: str,
         branch_topic: str = "",
         new_core_purpose: str = "",
+        updated_goal: dict[str, Any] | None = None,
     ) -> str | None:
-        """Apply user's explicit choice from the 3-key break-out menu and return anchor prompt if reinjection needed."""
+        """Apply user's explicit choice from the break-out menu and return anchor prompt if reinjection needed."""
         p = self.ledger.progress
         if action_id == "lock_goal":
-            self.lock_goal(turn)
+            patch = dict(updated_goal or {})
+            if new_core_purpose.strip():
+                patch["core_purpose"] = new_core_purpose.strip()
+            self.lock_goal(turn, patch or None)
             return None
 
         if action_id == "park_and_return":
@@ -340,6 +389,9 @@ class DriftGuardEngine:
             p.consecutive_legit_deep_turns = 0
             p.current_branch = None
             p.branch_turns = 0
+            p.last_alert_turn = None
+            p.last_yellow_hint_turn = None
+            p.window_reset_turn = turn
             p.status_light = "green"
             self.pending_anchor_prompt = build_anchor_reinjection_prompt(
                 self.ledger, "park_and_return", extra_note=item
@@ -358,12 +410,16 @@ class DriftGuardEngine:
             p.consecutive_drift_turns = 0
             p.current_branch = None
             p.branch_turns = 0
+            p.last_alert_turn = None
+            p.last_yellow_hint_turn = None
+            p.window_reset_turn = turn
             p.status_light = "green"
             self.pending_anchor_prompt = build_anchor_reinjection_prompt(self.ledger, "confirm_pivot")
             return self.pending_anchor_prompt
 
         if action_id == "snooze_3":
             p.snooze_until_turn = turn + 3
+            p.window_reset_turn = turn
             p.status_light = "blue"
             return None
 

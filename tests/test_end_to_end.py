@@ -14,8 +14,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from core.engine import DriftGuardEngine
-from core.llm_client import LLMCallResult, _gemini_clean_schema, strictify_json_schema
+from core.llm_client import LLMCallResult, _gemini_clean_schema, is_non_retryable_error, strictify_json_schema
 from core.schemas import GoalPatchProposal, JudgeOutput, StanceCheckResult, StanceUpdateProposal
+from mcp_server import sanitize_verdict_payload
 
 
 class DummyJudgeClient:
@@ -149,10 +150,12 @@ class TestCoreEngine(unittest.TestCase):
             ),
             seeded_goal={"core_purpose": "2个月上线1个AI MVP"},
         )
+        # T1-T2: drift_yellow_hint fires ONLY on T2 (stalled=2), silent on T1
         self.assertEqual(eng.audit_turn(1, "选课", "建议DL").alerts, [])
-        self.assertEqual(eng.audit_turn(2, "哪些学校", "列表").alerts, [])
+        r2 = eng.audit_turn(2, "哪些学校", "列表")
+        self.assertEqual([a.kind for a in r2.alerts], ["drift_yellow_hint"])
         r3 = eng.audit_turn(3, "申请准备", "核心项")
-        self.assertEqual(len(r3.alerts), 1)
+        self.assertEqual([a.kind for a in r3.alerts], ["drift_or_spin"])
         self.assertEqual(r3.ledger_snapshot.progress.status_light, "red")
         # T4: user ignores alert -> cooldown suppresses duplicate, light stays RED
         r4 = eng.audit_turn(4, "申请海外吧", "赛道拆解")
@@ -163,6 +166,76 @@ class TestCoreEngine(unittest.TestCase):
         self.assertEqual(len(r5.alerts), 1)
         self.assertEqual(r5.alerts[0].title, "确认是否切换主线目标")
         self.assertEqual(r5.ledger_snapshot.progress.status_light, "red")
+
+    def test_interleaved_drift_and_window_reset_no_ghost_alarm(self) -> None:
+        # 2 drift + 1 core + 2 drift => 4 drifts in last 6 substantive turns -> triggers on T5
+        # Then user clicks park_and_return -> T6 core -> T7 1 casual drift => ZERO ghost alarm!
+        eng = DriftGuardEngine(
+            judge_client=DummyJudgeClient(
+                [
+                    JudgeOutput(turn_type="drift_or_spin", outcome_reversal_test="no", branch_topic="选猫", reason="d1"),
+                    JudgeOutput(turn_type="drift_or_spin", outcome_reversal_test="no", branch_topic="选猫", reason="d2"),
+                    JudgeOutput(turn_type="core_progress", outcome_reversal_test="na", reason="回硬件1轮"),
+                    JudgeOutput(turn_type="drift_or_spin", outcome_reversal_test="no", branch_topic="选猫", reason="d3"),
+                    JudgeOutput(turn_type="drift_or_spin", outcome_reversal_test="no", branch_topic="选猫", reason="d4"),
+                    JudgeOutput(turn_type="core_progress", outcome_reversal_test="na", reason="确认回主线"),
+                    JudgeOutput(turn_type="drift_or_spin", outcome_reversal_test="no", branch_topic="偶发旁白", reason="1轮小插曲"),
+                ]
+            ),
+            seeded_goal={"core_purpose": "猫咪硬件项圈方案"},
+        )
+        self.assertEqual(eng.audit_turn(1, "美短好养吗", "a1").alerts, [])
+        r2 = eng.audit_turn(2, "还有啥猫好养", "a2")
+        self.assertEqual([a.kind for a in r2.alerts], ["drift_yellow_hint"])
+        self.assertEqual(eng.audit_turn(3, "深圳适合做硬件吗", "a3").alerts, [])
+        self.assertEqual(eng.audit_turn(4, "暹罗猫怎么样", "a4").alerts, [])
+        # T5: 4th drift within 6 substantive turns catches interleaved drift!
+        r5 = eng.audit_turn(5, "布偶猫呢", "a5")
+        self.assertTrue(any(a.kind == "drift_or_spin" for a in r5.alerts))
+        self.assertEqual(r5.ledger_snapshot.progress.status_light, "red")
+
+        # User explicitly parks and returns -> resets window_reset_turn=5
+        eng.apply_user_decision(5, "park_and_return", branch_topic="选猫")
+        self.assertEqual(eng.ledger.progress.window_reset_turn, 5)
+        self.assertEqual(eng.audit_turn(6, "继续算BOM成本", "a6").alerts, [])
+        # T7: 1 minor drift after reset MUST NOT trigger ghost red alarm!
+        r7 = eng.audit_turn(7, "顺便问下猫粮", "a7")
+        self.assertFalse(any(a.kind == "drift_or_spin" for a in r7.alerts))
+
+    def test_lock_goal_updates_purpose_and_verdict_sanitization(self) -> None:
+        eng = DriftGuardEngine(judge_client=DummyJudgeClient([]))
+        eng.ledger.goal.core_purpose = "宽泛草稿"
+        eng.apply_user_decision(1, "lock_goal", new_core_purpose="收敛后的明确核心目标", updated_goal={"constraints": ["成本<55元"]})
+        self.assertEqual(eng.ledger.goal.status, "locked")
+        self.assertEqual(eng.ledger.goal.core_purpose, "收敛后的明确核心目标")
+        self.assertEqual(eng.ledger.goal.constraints, ["成本<55元"])
+
+        # Updating already locked goal via lock_goal records change_log
+        eng.apply_user_decision(2, "lock_goal", new_core_purpose="再次明确的核心目标")
+        self.assertEqual(eng.ledger.goal.change_log[-1].action, "user_updated_locked_goal")
+
+        # Optional nulls sanitized cleanly; invalid enum strictly rejected
+        cleaned = sanitize_verdict_payload(
+            {
+                "turn_type": "core_progress",
+                "outcome_reversal_test": "na",
+                "branch_topic": None,
+                "reason": "ok",
+                "goal_patch": {"core_purpose": None, "add_secondary": None},
+                "stance_check": {"topic": None, "reason": None},
+            }
+        )
+        parsed = JudgeOutput.model_validate(cleaned)
+        self.assertEqual(parsed.branch_topic, "")
+        self.assertEqual(parsed.goal_patch.core_purpose, "")
+
+        with self.assertRaises(Exception):
+            JudgeOutput.model_validate(sanitize_verdict_payload({"turn_type": "invalid_enum", "outcome_reversal_test": "na", "reason": "bad"}))
+
+        # Fail-fast error classification
+        self.assertTrue(is_non_retryable_error("ERROR: You've hit your usage limit."))
+        self.assertTrue(is_non_retryable_error("HTTP 403 Forbidden"))
+        self.assertFalse(is_non_retryable_error("502 Bad Gateway timeout"))
 
     def test_stance_yield_vs_justified_update(self) -> None:
         eng = DriftGuardEngine(
@@ -328,17 +401,81 @@ class TestMCPAndHooks(unittest.TestCase):
             self.assertEqual(aproc_other.returncode, 0, aproc_other.stderr)
             self.assertEqual(json.loads(aproc_other.stdout.strip()), {})
 
-            # Antigravity PreInvocation hook DOES match exact conversationId
-            aproc_exact = subprocess.run(
+            # Antigravity PreInvocation hook: verify sidecar dedup & stalled>=2 gating
+            # First feed 2 drift turns (stalled=1 -> quiet, stalled=2 -> inject once, same input -> deduped!)
+            def _apply_drift(turn_tag: str) -> None:
+                dreq = {
+                    "jsonrpc": "2.0",
+                    "id": 99,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "drift_guard_apply_verdict",
+                        "arguments": {
+                            "session_id": "t1",
+                            "user_message": f"u_{turn_tag}",
+                            "assistant_message": f"a_{turn_tag}",
+                            "verdict": {
+                                "turn_type": "drift_or_spin",
+                                "outcome_reversal_test": "no",
+                                "branch_topic": "选猫",
+                                "reason": "跑偏",
+                            },
+                        },
+                    },
+                }
+                subprocess.run(
+                    [sys.executable, str(REPO_ROOT / "mcp_server.py")],
+                    input=json.dumps(dreq) + "\n",
+                    text=True,
+                    capture_output=True,
+                    env=env,
+                    timeout=15,
+                    check=True,
+                )
+
+            _apply_drift("1")  # stalled=1 -> hook stays quiet (no permanent yellow clutter)
+            ap1 = subprocess.run(
                 [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "antigravity", "--event", "pre_invocation"],
-                input=json.dumps({"conversationId": "t1", "cwd": "/tmp"}),
+                input=json.dumps({"conversationId": "t1", "lastUserInput": "美短好养吗"}),
                 text=True,
                 capture_output=True,
                 env=env,
                 timeout=15,
             )
-            self.assertEqual(aproc_exact.returncode, 0, aproc_exact.stderr)
-            self.assertIsInstance(json.loads(aproc_exact.stdout.strip()), dict)
+            self.assertEqual(json.loads(ap1.stdout.strip()), {})
+
+            _apply_drift("2")  # stalled=2 -> injects ONCE
+            ap2a = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "antigravity", "--event", "pre_invocation"],
+                input=json.dumps({"conversationId": "t1", "lastUserInput": "还有啥猫好养"}),
+                text=True,
+                capture_output=True,
+                env=env,
+                timeout=15,
+            )
+            self.assertIn("injectSteps", json.loads(ap2a.stdout.strip()))
+            # Same turn internal tool call (identical lastUserInput) -> deduped to {}!
+            ap2b = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "antigravity", "--event", "pre_invocation"],
+                input=json.dumps({"conversationId": "t1", "lastUserInput": "还有啥猫好养"}),
+                text=True,
+                capture_output=True,
+                env=env,
+                timeout=15,
+            )
+            self.assertEqual(json.loads(ap2b.stdout.strip()), {})
+
+            _apply_drift("3")  # escalates yellow -> red: injects immediately even on same lastUserInput!
+            ap3 = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "antigravity", "--event", "pre_invocation"],
+                input=json.dumps({"conversationId": "t1", "lastUserInput": "还有啥猫好养"}),
+                text=True,
+                capture_output=True,
+                env=env,
+                timeout=15,
+            )
+            self.assertIn("red", json.dumps(json.loads(ap3.stdout.strip())))
+            self.assertTrue((Path(tmp) / "hook_state/t1.json").exists())
 
             # Recursion guard returns allow immediately
             env_rec = env.copy()

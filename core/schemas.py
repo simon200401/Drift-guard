@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 GoalStatus = Literal["draft", "locked"]
 TurnCategory = Literal["core_progress", "legit_deep", "planned_side", "drift_or_spin", "meta"]
 StanceStatus = Literal["active", "updated_with_evidence", "yielded_without_evidence"]
-AlertKind = Literal["goal_lock_prompt", "drift_or_spin", "legit_deep_check", "stance_yield"]
+AlertKind = Literal["goal_lock_prompt", "drift_yellow_hint", "drift_or_spin", "legit_deep_check", "stance_yield"]
 AlertSeverity = Literal["info", "warning", "action"]
 
 
@@ -49,6 +49,8 @@ class ProgressState(BaseModel):
     parked_items: list[str] = Field(default_factory=list)
     snooze_until_turn: Optional[int] = None
     last_alert_turn: Optional[int] = None
+    last_yellow_hint_turn: Optional[int] = None
+    window_reset_turn: int = 0
     status_light: Literal["green", "blue", "yellow", "red"] = "green"
 
 

@@ -1,6 +1,6 @@
 # Drift-Guard（立场守护）
 
-> 面向 **Gemini CLI & Codex CLI** 的 Agent 自安装外部对话漂移治理引擎与开源评测基准集。
+> 面向 **Gemini CLI · Codex CLI · Antigravity** 的 Agent 自安装外部对话漂移治理引擎与开源评测基准集。
 > 在目标明确的收敛型探讨、方案与设计类任务中，解决 AI 缺乏定力与独立判断——只顾顺着用户最新一句话无原则变卦的问题。
 
 ---
@@ -43,13 +43,15 @@ pip install -e .
 # 预览将执行的 CLI 命令与 Hook 配置（不修改本机配置）
 python3 install.py --target all --with-hooks --dry-run
 
-# 为 Gemini CLI 和/或 Codex CLI 安装 MCP Server + Skill + 生命周期 Hook
+# 为 Gemini CLI / Codex CLI / Antigravity 一键安装（MCP Server + Skill + 生命周期 Hook）
 python3 install.py --target gemini --with-hooks
 python3 install.py --target codex  --with-hooks
+python3 install.py --target antigravity --with-hooks
 ```
 
-- **Gemini CLI**：自动执行 `gemini mcp add`、`gemini skills link`，并将 `BeforeAgent / AfterAgent` Hook 合并至 `~/.gemini/settings.json`。
+- **Gemini CLI**：自动执行 `gemini mcp add -s user`、`gemini skills link --scope user --consent`，并将 `BeforeAgent / AfterAgent` Hook 合并至 `~/.gemini/settings.json`。
 - **Codex CLI**：自动执行 `codex mcp add`、安装 `~/.codex/skills/drift-guard/SKILL.md`，并写入 `~/.codex/hooks.json`（首次需在 Codex 中执行 `/hooks` 信任确认）。
+- **Antigravity**：打包为单一命名空间插件 `~/.gemini/config/plugins/drift-guard/`（含 `plugin.json`、`mcp_config.json`、`hooks.json`、`skills/drift-guard/SKILL.md`），支持「外部 API/CLI 裁判」与「零配置隔离 `flash` 子 Agent 裁判（`drift_guard_apply_verdict`）」双模式，开箱即用。
 - **独立裁判配置**：复制 `.env.example` 为 `.env`，可自由配置 Gemini API、OpenAI 兼容 API，或直接复用本地 CLI 订阅。
 
 ---

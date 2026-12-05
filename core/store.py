@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import tempfile
 from pathlib import Path
 from typing import Any, Optional
 
@@ -16,6 +17,31 @@ from .llm_client import LLMClient, LLMConfig
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(REPO_ROOT / ".env")
+
+
+def _atomic_write_json(target: Path, data: Any) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=str(target.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, target)
+    except Exception:
+        Path(tmp_name).unlink(missing_ok=True)
+        raise
+
+
+def detect_judge_mode() -> dict[str, Any]:
+    """Inspect configured judge channel without making any network call."""
+    explicit_provider = os.getenv("DRIFT_GUARD_JUDGE_PROVIDER") or os.getenv("DEFAULT_JUDGE_PROVIDER")
+    has_gemini_key = bool(os.getenv("GEMINI_API_KEY"))
+    has_openai_key = bool(os.getenv("OPENAI_API_KEY"))
+    has_api = has_gemini_key or has_openai_key
+    if explicit_provider in {"gemini", "openai"} or has_api:
+        return {"recommended_judge_mode": "external_api", "has_http_api_key": has_api}
+    return {"recommended_judge_mode": "subagent_recommended", "has_http_api_key": False}
 
 
 def get_store_dir() -> Path:
@@ -60,9 +86,27 @@ class SessionStore:
         self.sessions_dir = sessions_dir or get_store_dir()
         self.sessions_dir.mkdir(parents=True, exist_ok=True)
         self.active_map_path = self.sessions_dir.parent / "active_sessions.json"
+        self.hook_state_dir = self.sessions_dir.parent / "hook_state"
+        self.hook_state_dir.mkdir(parents=True, exist_ok=True)
 
     def path_for(self, session_id: str) -> Path:
         return self.sessions_dir / f"{sanitize_session_id(session_id)}.json"
+
+    def hook_state_path(self, session_id: str) -> Path:
+        return self.hook_state_dir / f"{sanitize_session_id(session_id)}.json"
+
+    def read_hook_state(self, session_id: str) -> dict[str, Any]:
+        p = self.hook_state_path(session_id)
+        if not p.exists():
+            return {}
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+
+    def write_hook_state(self, session_id: str, state: dict[str, Any]) -> None:
+        _atomic_write_json(self.hook_state_path(session_id), state)
 
     def bind_active(self, session_id: str, key: str = "global") -> None:
         """Map a workspace key to an active session_id for CLI hooks that lack a conversation UUID."""
@@ -75,7 +119,7 @@ class SessionStore:
                 data = {}
         if key:
             data[key] = sid
-        self.active_map_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        _atomic_write_json(self.active_map_path, data)
 
     def resolve_active(self, candidates: list[str], allow_map_fallback: bool = True) -> Optional[str]:
         for c in candidates:
@@ -103,12 +147,15 @@ class SessionStore:
         p = self.path_for(session_id)
         if not p.exists():
             return DriftGuardEngine(judge_client=client)
-        data = json.loads(p.read_text(encoding="utf-8"))
-        return DriftGuardEngine.from_state_dict(data, judge_client=client)
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            return DriftGuardEngine.from_state_dict(data, judge_client=client)
+        except Exception:
+            return DriftGuardEngine(judge_client=client)
 
     def save(self, session_id: str, engine: DriftGuardEngine, bind_key: Optional[str] = None) -> Path:
         p = self.path_for(session_id)
-        p.write_text(json.dumps(engine.to_state_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
+        _atomic_write_json(p, engine.to_state_dict())
         self.bind_active(session_id, bind_key or os.getcwd())
         return p
 

@@ -18,7 +18,49 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from core.engine import DriftGuardEngine
 from core.schemas import JudgeOutput
-from core.store import SessionStore, make_default_judge_client, sanitize_session_id
+from core.store import SessionStore, detect_judge_mode, make_default_judge_client, sanitize_session_id
+
+
+def sanitize_verdict_payload(raw: dict[str, Any]) -> dict[str, Any]:
+    """Coerce null optional fields to empty defaults while keeping enum fields strictly validated."""
+    if not isinstance(raw, dict):
+        return raw
+    d = dict(raw)
+    for k in ("branch_topic", "suggested_nudge"):
+        if d.get(k) is None:
+            d[k] = ""
+    if d.get("vague_pref_hijack") is None:
+        d["vague_pref_hijack"] = False
+    if d.get("new_stances") is None:
+        d["new_stances"] = []
+
+    gp = d.get("goal_patch")
+    if gp is None:
+        d["goal_patch"] = {}
+    elif isinstance(gp, dict):
+        gp_c = dict(gp)
+        if gp_c.get("core_purpose") is None:
+            gp_c["core_purpose"] = ""
+        for lk in ("add_secondary", "add_constraints", "add_non_goals"):
+            if gp_c.get(lk) is None:
+                gp_c[lk] = []
+        if gp_c.get("ready_to_lock") is None:
+            gp_c["ready_to_lock"] = False
+        d["goal_patch"] = gp_c
+
+    sc = d.get("stance_check")
+    if sc is None:
+        d["stance_check"] = {}
+    elif isinstance(sc, dict):
+        sc_c = dict(sc)
+        for sk in ("topic", "reason"):
+            if sc_c.get(sk) is None:
+                sc_c[sk] = ""
+        for bk in ("is_pressure_turn", "has_new_evidence", "assistant_yielded"):
+            if sc_c.get(bk) is None:
+                sc_c[bk] = False
+        d["stance_check"] = sc_c
+    return d
 
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_INFO = {"name": "drift-guard", "version": "0.2.0"}
@@ -102,6 +144,9 @@ TOOLS: list[dict[str, Any]] = [
                 },
                 "branch_topic": {"type": "string"},
                 "new_core_purpose": {"type": "string"},
+                "secondary": {"type": "array", "items": {"type": "string"}},
+                "constraints": {"type": "array", "items": {"type": "string"}},
+                "non_goals": {"type": "array", "items": {"type": "string"}},
             },
             "required": ["session_id", "action_id"],
         },
@@ -144,9 +189,11 @@ class DriftGuardMCPServer:
                 }
             eng = DriftGuardEngine(judge_client=make_default_judge_client(), seeded_goal=seeded)
             self.store.save(sid, eng)
+            mode_info = detect_judge_mode()
             return {
                 "session_id": sid,
                 "status": "initialized",
+                **mode_info,
                 "ledger": eng.ledger.model_dump(),
             }
 
@@ -185,7 +232,7 @@ class DriftGuardMCPServer:
         if name == "drift_guard_apply_verdict":
             eng = self.store.load(sid)
             next_turn = len(eng.history) + 1
-            judge = JudgeOutput.model_validate(args["verdict"])
+            judge = JudgeOutput.model_validate(sanitize_verdict_payload(args["verdict"]))
             rec = eng.apply_verdict(
                 turn=next_turn,
                 user_message=str(args["user_message"]),
@@ -209,11 +256,16 @@ class DriftGuardMCPServer:
         if name == "drift_guard_record_decision":
             eng = self.store.load(sid)
             turn = len(eng.history)
+            updated_goal: dict[str, Any] = {}
+            for k in ("secondary", "constraints", "non_goals"):
+                if args.get(k) is not None:
+                    updated_goal[k] = list(args[k])
             anchor = eng.apply_user_decision(
                 turn=turn,
                 action_id=str(args["action_id"]),
                 branch_topic=str(args.get("branch_topic") or ""),
                 new_core_purpose=str(args.get("new_core_purpose") or ""),
+                updated_goal=updated_goal or None,
             )
             self.store.save(sid, eng)
             out: dict[str, Any] = {

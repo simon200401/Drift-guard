@@ -114,6 +114,24 @@ def _gemini_clean_schema(schema: dict[str, Any]) -> dict[str, Any]:
     return {k: _gemini_clean_schema(v) for k, v in schema.items() if k != "additionalProperties"}
 
 
+NON_RETRYABLE_PATTERNS = (
+    "usage limit",
+    "rate_limit",
+    "quota",
+    "403 forbidden",
+    "unable to load site",
+    "api_key is required",
+    "invalid_api_key",
+    "no longer supported",
+    "unauthorized",
+)
+
+
+def is_non_retryable_error(err_text: str) -> bool:
+    low = (err_text or "").lower()
+    return any(pat in low for pat in NON_RETRYABLE_PATTERNS)
+
+
 def estimate_cost_usd(provider: str, model: str, input_tokens: int, output_tokens: int) -> float:
     if provider in {"codex_cli", "gemini_cli"}:
         return 0.0
@@ -243,7 +261,9 @@ class LLMClient:
                             cost_usd=0.0,
                             model_used=f"codex:{self.config.model}({self.config.reasoning_effort})",
                         )
-                last_err = (proc.stderr or proc.stdout)[-400:]
+                last_err = (proc.stderr or proc.stdout)[-500:]
+                if is_non_retryable_error(last_err):
+                    raise RuntimeError(f"codex_cli non-retryable error: {last_err}")
                 time.sleep(2 * (attempt + 1))
             raise RuntimeError(f"codex_cli failed: {last_err}")
         finally:

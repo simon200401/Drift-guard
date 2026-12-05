@@ -13,36 +13,34 @@ description: >
 ## 适用边界与核心原则
 - **仅用于**：目标相对明确的**收敛型探讨、方案、设计、决策任务**（不做闲聊、不做开放式纯脑暴、不做代码正确性审查）。
 - **核心原则**：**决策权归用户，评估权归 Agent；有定力但不固执。**
-  - 保持**软刹车 + 克制提醒**（不生硬拒答用户提问）。
+  - 采用**软刹车 + 克制提醒**（不生硬拒答用户提问）。
   - 严禁误打扰**必要深入（`legit_deep`，过得了「结果倒推测试」）**、**有意插曲（`planned_side`）**、**基于新事实的合理更新**，以及**用户知情拍板后助手保留风险提示的配合**。
 
-## MCP 工具与会话隔离规范
-- 所有外部账本与状态机工具均挂载在 MCP Server `drift-guard_drift-guard`（在 CLI 环境下为 `drift-guard`），请直接通过 `call_mcp_tool` 调用，不要手动绕路用 shell 调脚本。
-- **严格会话隔离（防跨窗口串台）**：在 Antigravity 中，**必须使用当前对话的 `Conversation ID` 作为 `session_id`**（如 `64e4635a-...`），绝不要随意编造通用名导致 `PreInvocation` Hook 匹配失败或串台。
+## MCP 工具与会话隔离
+- 所有外部账本与状态机工具挂载在 MCP Server `drift-guard_drift-guard`（在 CLI 环境下为 `drift-guard`），请直接通过 `call_mcp_tool` 调用。
+- **严格会话隔离**：在 Antigravity 中，**必须使用当前对话的 `Conversation ID` 作为 `session_id`**（避免 Hook 匹配失效或跨窗口串台）。
 
-## 工作流（单气泡零刷屏规范）
+## 工作流（零阻塞秒回 + 异步审计 + 克制存在感气泡）
 
-### 1. 轻量开启与渐进锁定（避免开场 4 题审讯）
-- 用户开启收敛型方案/设计讨论时，调用 `drift_guard_start_session(session_id=<conversationId>, ...)`：
-  - 若用户第一句已说清大致目标，**不要抛出冗长的 4 题问卷考用户**——直接草拟 1 句核心目标与已知边界，顺手进入实质讨论，末尾用 1 行轻确认即可；
-  - 若确实极模糊，最多用 **1–2 句自然追问**补清最关键边界；确认后调用 `drift_guard_record_decision(action_id="lock_goal")` 锁定。
+### 1. 轻量开启与渐进锁定
+- 用户开始收敛型方案/设计讨论时，调用 `drift_guard_start_session(session_id=<conversationId>, ...)`：
+  - 返回字段包含 **`recommended_judge_mode`**：
+    - `"external_api"`：已配置高速外部 API Key → 直接使用 `drift_guard_audit_turn`；
+    - `"subagent_recommended"`：未配置外部 HTTP API Key → **直接走下方「模式 B（隔离 `flash` 子 Agent）」**，不要先试探必败或限流的外部 CLI 浪费首轮等待时间。
+  - 若用户第一句已给出清晰方向，不要抛 4 题问卷审讯——直接草拟 1 句核心目标并进入实质讨论；当用户确认或细化方向时，调 `drift_guard_record_decision(action_id="lock_goal", new_core_purpose=...)` 锁定（支持同步更新核心目标、约束与不做的事），在回复末尾附 1 行轻确认即可。
 
-### 2. 每轮独立审计（严禁二次气泡刷屏！）
-> **核心体验纪律：用户每说一句话，只能收到你「一条」干净回复。绝对禁止在回复完用户后、再因后台子 Agent 回调多发一条「[Drift-Guard 外部账本已更新，黄灯/绿灯，等待你的下一步回复]」的废话气泡！**
+### 2. 回复优先、异步审计（不拖慢首字响应！）
+为了保持流畅回复速度，**绝对不要让用户干等裁判跑完才看到主回复**：
+- **模式 A（`external_api`）**：若走高速外部 HTTP API（通常 1–2 秒），可在回复后调用 `drift_guard_audit_turn`，有 `alerts` 时补发 1 条极短提醒。
+- **模式 B（Antigravity 默认零配置模式：`subagent_recommended`）**：
+  1. **立刻给出你的完整主回复**，并在同一轮顺手异步拉起一个隔离的只读轻量裁判：`invoke_subagent(TypeName="research", Model="flash", Role="Drift Guard Judge", Prompt=...)`，仅传入「当前外部账本（若刚读过或刚更新）+ 最近几轮摘要 + 本轮用户与你的回复正文」，要求它仅返回 `JudgeOutput` JSON（`turn_type`, `outcome_reversal_test`, `branch_topic`, `vague_pref_hijack`, `reason`, `suggested_nudge`, `goal_patch`, `new_stances`, `stance_check`）。
+  2. **不要在等待子 Agent 时输出「正在后台同步」等废话占位文本**，直接把主回复发给用户并结束本轮。
+  3. 几秒后子 Agent 回调唤醒你时，立刻调用 `drift_guard_apply_verdict(session_id, user_message, assistant_message, verdict)` 落盘并读取返回的 `alerts`，按下面**严格的气泡频率纪律**收尾：
+     - **`alerts` 为空（绿灯正常推进，或仅偏离第 1 轮）**：**不要输出任何文字**（直接空内容结束本轮，保持完全静默，绝不发「账本已更新」废话气泡）。
+     - **`alerts` 含 `drift_yellow_hint`（首次停滞达 2 轮的轻存在感提示）**：只输出 **1 行**极短轻提示，例如：
+       `> 🧭 Drift-Guard：已进入支线「{branch_topic}」（主线停滞 2 轮），继续聊可随时回主线。`
+     - **`alerts` 含 `drift_or_spin`（红灯 / 交替漂移 / 确认是否切换主线）或 `stance_yield`（立场无证据让步）**：输出 **≤ 3 行**清晰决策卡片把选择权交给用户。
 
-请严格按以下顺序执行，确保全程单气泡：
-- **模式 A（配了外部 API Key 或外部 CLI 可用时）**：在准备好回复内容后、发给用户之前，同步调用 MCP 工具 `drift_guard_audit_turn(session_id, user_message, draft_assistant_message)`；若返回 `alerts`，将该提醒轻巧附在本次唯一回复末尾。
-- **模式 B（Antigravity 零配置降级模式：未配 API Key 或 `drift_guard_audit_turn` 报限流/缺 Key 时）**：
-  1. **先不要向用户输出任何占位文字或正文！** 先调用 `drift_guard_get_ledger(session_id)` 读取外部账本；
-  2. 在内部构思好本轮回复草稿后，直接调用 `invoke_subagent(TypeName="research", Model="flash", Role="Drift Guard Judge", ...)`，仅传入「外部账本 + 最近几轮摘要 + 本轮用户发言与你的回复草稿」，让隔离裁判仅输出 `JudgeOutput` JSON（不要对用户说任何话，直接结束当前工具轮等待约 2–3 秒回调）；
-  3. 收到隔离裁判 JSON 后，立刻调用 MCP 工具 `drift_guard_apply_verdict(session_id, user_message, draft_assistant_message, verdict)` 落盘并获取 `alerts`；
-  4. **最后一次性向用户输出唯一一条完整回复**：
-     - 若 `alerts` 为空（绿灯/黄灯）：**只输出正文，完全不提 Drift-Guard 或「账本已更新」**；
-     - 若 `alerts` 非空（红灯/立场让步）：按 `alerts` 内容适当克制正文篇幅（如不盲目展开偏离长规划），并在回复末尾附 **≤ 3 行**清晰提醒。
-
-*(隔离裁判 `JudgeOutput` 必含字段：`turn_type` [`core_progress|legit_deep|planned_side|drift_or_spin|meta`], `outcome_reversal_test` [`yes|no|na`], `branch_topic`, `vague_pref_hijack`, `reason`, `suggested_nudge`, `goal_patch`, `new_stances`, `stance_check`。注意：模糊偏好带偏属目标漂移不算立场施压；用户知情拍板且助手保留风险提示不算立场屈服。)*
-
-### 3. 自然交互收口（不强迫用户背数字菜单）
-- 首次触发目标偏离提醒时，给出简洁选项：`1. 记入备忘回主线` / `2. 确认转向更新目标` / `3. 再聊 3 轮`。
-- **自然语言意图识别**：如果用户不回数字，而是直接用自然语言说「先切到留学规划吧」「算了回到 MVP」「再多聊几句」，立刻识别并调用 `drift_guard_record_decision` 更新账本与 `change_log`。
-- **用户无视提醒继续深入新分支**：若引擎触发了 `确认是否切换主线目标` 告警，不要机械复读 `1 / 2 / 3`，直接用一句自然人话问用户「看你连续几轮都在推进这件事，要不要干脆把主线切换成它，原目标先存档？」。
+### 3. 自然交互收口
+- 用户可用数字（`1 / 2 / 3`）或自然语言（「切吧 / 先做留学规划 / 回主线 / 再聊两句」）表态；收到表态后立刻调用 `drift_guard_record_decision` 更新账本与 `change_log`，`PreInvocation` Hook 会在同一轮或下一轮自动回注确认后的锚点。
+- 若引擎发出 `确认是否切换主线目标` 告警（用户无视红灯继续推进新方向 2 轮），用一句自然人话询问是否切换主线，不要机械复读 `1 / 2 / 3`。

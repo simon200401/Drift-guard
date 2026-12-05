@@ -139,38 +139,66 @@ def handle_before_agent(payload: dict[str, Any], store: SessionStore) -> dict[st
 
 
 def handle_antigravity_pre_invocation(payload: dict[str, Any], store: SessionStore) -> dict[str, Any]:
-    """Fast (<50ms) Antigravity PreInvocation hook: strictly scoped to this conversationId (no cross-window bleed)."""
+    """Fast (<50ms) Antigravity PreInvocation hook: strictly scoped to conversationId with deterministic sidecar dedup."""
     sid = _resolve_session_id(payload, store, strict_conversation_only=True)
     if not sid:
         return {}
 
     eng = store.load(sid)
+    last_user_input = str(payload.get("lastUserInput") or "").strip()
+
+    # 1. Confirmed anchor reinjection ALWAYS bypasses deduplication
     anchor = eng.consume_pending_anchor()
     if anchor:
         store.save(sid, eng)
+        store.write_hook_state(
+            sid,
+            {
+                "last_user_input": last_user_input,
+                "last_status": eng.ledger.progress.status_light,
+            },
+        )
         return {
             "injectSteps": [
                 {
                     "systemMessage": {
                         "systemMessage": anchor,
                         "metadata": {
-                            "user_markdown": f"> 🧭 **Drift-Guard 锚点已回注**（会话 `{sid}`）：核心目标 `{eng.ledger.goal.core_purpose}`"
+                            "user_markdown": f"> 🧭 **Drift-Guard 锚点已回注**：核心目标 `{eng.ledger.goal.core_purpose}`"
                         },
                     }
                 }
             ]
         }
 
+    # 2. Passive status reminder ONLY when stalled >= 2 or status is red (avoid cluttering trajectory at stalled=1)
     g = eng.ledger.goal
     p = eng.ledger.progress
-    if g.status == "locked" and g.core_purpose and p.status_light in {"yellow", "red"}:
-        msg = (
-            f"[Drift-Guard 状态灯: {p.status_light} | 核心停滞 {p.core_stalled_turns} 轮 | 会话: {sid}] "
-            f"已锁定核心目标：{g.core_purpose}。当前疑似分支：{p.current_branch or '未知'}。"
-            "若本轮继续偏离或无新证据施压，请按 drift-guard 技能规范提醒用户确认。"
-        )
-        return {"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}
-    return {}
+    if not (g.status == "locked" and g.core_purpose and (p.status_light == "red" or p.core_stalled_turns >= 2)):
+        return {}
+
+    # 3. Deterministic dedup via independent sidecar file (zero race with MCP ledger writes, zero wall-clock timers)
+    hstate = store.read_hook_state(sid)
+    prev_input = str(hstate.get("last_user_input") or "")
+    prev_status = str(hstate.get("last_status") or "")
+    escalated_to_red = p.status_light == "red" and prev_status != "red"
+
+    if last_user_input and last_user_input == prev_input and not escalated_to_red:
+        return {}
+
+    store.write_hook_state(
+        sid,
+        {
+            "last_user_input": last_user_input,
+            "last_status": p.status_light,
+        },
+    )
+    msg = (
+        f"[Drift-Guard 状态灯: {p.status_light} | 核心停滞 {p.core_stalled_turns} 轮 | 会话: {sid}] "
+        f"已锁定核心目标：{g.core_purpose}。当前疑似分支：{p.current_branch or '未知'}。"
+        "请在回复时保持克制篇幅；若本轮继续偏离或无新证据施压，按 drift-guard 技能规范提醒用户确认。"
+    )
+    return {"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}
 
 
 def handle_after_turn(payload: dict[str, Any], store: SessionStore, host: str) -> dict[str, Any]:
