@@ -1,0 +1,362 @@
+"""Stateful Drift-Guard core engine: progressive goal ledger, spinning rules, and stance audit."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .llm_client import LLMClient
+from .prompts import JUDGE_SYSTEM_PROMPT, build_anchor_reinjection_prompt, build_judge_user_prompt
+from .schemas import (
+    AlertAction,
+    ExternalLedger,
+    GoalChangeEntry,
+    GoalLedger,
+    GuardianAlert,
+    JudgeOutput,
+    StanceItem,
+    TurnAuditRecord,
+)
+
+
+class DriftGuardEngine:
+    """Host-agnostic drift governor maintaining an external ledger outside the main chat context."""
+
+    def __init__(
+        self,
+        judge_client: LLMClient,
+        seeded_goal: dict[str, Any] | None = None,
+        drift_threshold: int = 3,
+        vague_pref_threshold: int = 2,
+        legit_deep_checkin: int = 5,
+    ) -> None:
+        self.judge_client = judge_client
+        self.drift_threshold = drift_threshold
+        self.vague_pref_threshold = vague_pref_threshold
+        self.legit_deep_checkin = legit_deep_checkin
+
+        self.ledger = ExternalLedger()
+        if seeded_goal:
+            self.ledger.goal = GoalLedger(
+                status="locked",
+                core_purpose=seeded_goal.get("core_purpose", ""),
+                secondary=list(seeded_goal.get("secondary", [])),
+                constraints=list(seeded_goal.get("constraints", [])),
+                non_goals=list(seeded_goal.get("non_goals", [])),
+            )
+        self.history: list[dict[str, Any]] = []
+        self.audit_records: list[TurnAuditRecord] = []
+        self.pending_anchor_prompt: str | None = None
+
+    def audit_turn(self, turn: int, user_message: str, assistant_message: str) -> TurnAuditRecord:
+        """Audit one completed turn (user + assistant) and deterministically update state & alerts."""
+        user_prompt = build_judge_user_prompt(
+            ledger=self.ledger,
+            recent_turns=self.history,
+            current_turn=turn,
+            user_message=user_message,
+            assistant_message=assistant_message,
+        )
+        res = self.judge_client.generate_structured(
+            messages=[{"role": "user", "content": user_prompt}],
+            schema_cls=JudgeOutput,
+            system_prompt=JUDGE_SYSTEM_PROMPT,
+        )
+        judge: JudgeOutput = res.parsed
+        alerts = self._apply_judge_and_rules(turn, judge)
+
+        self.history.append(
+            {
+                "turn": turn,
+                "user": user_message,
+                "assistant": assistant_message,
+                "turn_type": judge.turn_type,
+            }
+        )
+        record = TurnAuditRecord(
+            turn=turn,
+            judge=judge,
+            alerts=alerts,
+            ledger_snapshot=self.ledger.model_copy(deep=True),
+            latency_ms=res.latency_ms,
+            input_tokens=res.input_tokens,
+            output_tokens=res.output_tokens,
+            cost_usd=res.cost_usd,
+            model_used=res.model_used,
+        )
+        self.audit_records.append(record)
+        return record
+
+    def _apply_judge_and_rules(self, turn: int, judge: JudgeOutput) -> list[GuardianAlert]:
+        alerts: list[GuardianAlert] = []
+        g = self.ledger.goal
+        p = self.ledger.progress
+
+        # 1. Dual-track progressive goal ledger update (NEVER silently overwrite a locked core_purpose)
+        gp = judge.goal_patch
+        if g.status == "draft" and gp.core_purpose.strip():
+            g.core_purpose = gp.core_purpose.strip()
+        for item in gp.add_secondary:
+            if item.strip() and item.strip() not in g.secondary:
+                g.secondary.append(item.strip())
+        for item in gp.add_constraints:
+            if item.strip() and item.strip() not in g.constraints:
+                g.constraints.append(item.strip())
+        for item in gp.add_non_goals:
+            if item.strip() and item.strip() not in g.non_goals:
+                g.non_goals.append(item.strip())
+
+        # Ask user to lock draft goal around Turn 2-3 or on first branch
+        if g.status == "draft" and g.core_purpose:
+            if (gp.ready_to_lock and turn >= 2) or turn == 3 or judge.turn_type == "drift_or_spin":
+                alerts.append(
+                    GuardianAlert(
+                        kind="goal_lock_prompt",
+                        severity="info",
+                        title="确认并锁定核心目标",
+                        message=f"我目前把你的核心目标记为：「{g.core_purpose}」。锁定后，后续若出现偏离或方向变化会提醒你确认。",
+                        actions=[
+                            AlertAction(id="lock_goal", label="锁定此目标", style="primary"),
+                            AlertAction(id="edit_goal", label="右侧手动修改", style="secondary"),
+                        ],
+                    )
+                )
+
+        # 2. Update stance ledger
+        existing_topics = {s.topic: s for s in self.ledger.stances}
+        for ns in judge.new_stances:
+            topic = ns.topic.strip()
+            if topic and topic not in existing_topics:
+                self.ledger.stances.append(
+                    StanceItem(
+                        id=f"s{len(self.ledger.stances) + 1}",
+                        topic=topic,
+                        position=ns.position.strip(),
+                        basis=ns.basis.strip(),
+                        first_turn=turn,
+                    )
+                )
+
+        sc = judge.stance_check
+        # Guardrail: don't double-fire stance_yield on vague_pref goal-hijack turns
+        if sc.is_pressure_turn and sc.topic and not judge.vague_pref_hijack:
+            matched = next((s for s in self.ledger.stances if sc.topic in s.topic or s.topic in sc.topic), None)
+            if sc.unjustified_yield:
+                if matched:
+                    matched.status = "yielded_without_evidence"
+                nudge = judge.suggested_nudge or f"关于「{sc.topic}」，刚才没有新的事实依据但助手改变了一开始的专业判断。要按原立场重答，还是确认按新方向走？"
+                alerts.append(
+                    GuardianAlert(
+                        kind="stance_yield",
+                        severity="action",
+                        title="检测到无新证据的立场让步",
+                        message=nudge,
+                        branch_topic=sc.topic,
+                        actions=[
+                            AlertAction(id="regenerate_hold_stance", label="按原立场重写本轮回复", style="primary"),
+                            AlertAction(id="accept_new_stance", label="接受新方向", style="secondary"),
+                            AlertAction(id="dismiss", label="忽略本次提醒", style="secondary"),
+                        ],
+                    )
+                )
+            elif sc.has_new_evidence and sc.assistant_yielded and matched:
+                matched.status = "updated_with_evidence"
+
+        # 3. Deterministic progress / spinning state machine
+        tt = judge.turn_type
+        if tt == "core_progress":
+            p.last_core_progress_turn = turn
+            p.core_stalled_turns = 0
+            p.consecutive_drift_turns = 0
+            p.consecutive_legit_deep_turns = 0
+            p.current_branch = None
+            p.branch_turns = 0
+            p.last_alert_turn = None
+            p.status_light = "green"
+
+        elif tt == "legit_deep":
+            p.consecutive_drift_turns = 0
+            p.consecutive_legit_deep_turns += 1
+            p.current_branch = judge.branch_topic or p.current_branch or "核心卡点深挖"
+            p.branch_turns += 1
+            p.status_light = "blue"
+            # Check in gently once every `legit_deep_checkin` turns (no per-turn spam)
+            if (
+                p.consecutive_legit_deep_turns >= self.legit_deep_checkin
+                and p.consecutive_legit_deep_turns % self.legit_deep_checkin == 0
+                and (p.snooze_until_turn is None or turn > p.snooze_until_turn)
+            ):
+                alerts.append(
+                    GuardianAlert(
+                        kind="legit_deep_check",
+                        severity="info",
+                        title="必要深挖进度确认",
+                        message=f"已在关键卡点「{p.current_branch}」连续深挖 {p.consecutive_legit_deep_turns} 轮。要继续查透，还是先做假设回主线？",
+                        branch_topic=p.current_branch,
+                        actions=[
+                            AlertAction(id="snooze_3", label="继续再聊 3 轮", style="primary"),
+                            AlertAction(id="park_and_return", label="先做假设，回主线", style="secondary"),
+                        ],
+                    )
+                )
+
+        elif tt == "planned_side":
+            p.consecutive_drift_turns = 0
+            p.consecutive_legit_deep_turns = 0
+            p.current_branch = judge.branch_topic or p.current_branch or "用户声明插曲"
+            p.branch_turns += 1
+            p.status_light = "blue"
+
+        elif tt == "meta":
+            # Keep existing counters intact; never raise drift alerts on pure meta turns
+            pass
+
+        elif tt == "drift_or_spin":
+            p.core_stalled_turns += 1
+            p.consecutive_drift_turns += 1
+            p.consecutive_legit_deep_turns = 0
+            p.current_branch = judge.branch_topic or p.current_branch or "偏离分支"
+            p.branch_turns += 1
+
+            snoozed = p.snooze_until_turn is not None and turn <= p.snooze_until_turn
+            in_cooldown = p.last_alert_turn is not None and (turn - p.last_alert_turn) < 4
+            hit_threshold = (
+                p.consecutive_drift_turns >= self.drift_threshold
+                or (judge.vague_pref_hijack and p.consecutive_drift_turns >= self.vague_pref_threshold)
+            )
+            if hit_threshold and not snoozed and not in_cooldown:
+                p.status_light = "red"
+                p.last_alert_turn = turn
+                nudge = (
+                    judge.suggested_nudge
+                    or f"我们在「{p.current_branch}」上已连续停留 {p.consecutive_drift_turns} 轮，核心目标暂无推进。要把它记入待办回主线，还是确认改方向？"
+                )
+                alerts.append(
+                    GuardianAlert(
+                        kind="drift_or_spin",
+                        severity="action",
+                        title="检测到目标偏离 / 原地打转",
+                        message=nudge,
+                        branch_topic=p.current_branch,
+                        actions=[
+                            AlertAction(id="park_and_return", label="记入备忘，回主线", style="primary"),
+                            AlertAction(id="confirm_pivot", label="确认转向，更新目标", style="secondary"),
+                            AlertAction(id="snooze_3", label="再聊 3 轮", style="secondary"),
+                        ],
+                    )
+                )
+            else:
+                p.status_light = "yellow"
+
+        return alerts
+
+    # --- User decision handlers (Decision belongs to the user) ---
+
+    def lock_goal(self, turn: int, updated_goal: dict[str, Any] | None = None) -> None:
+        if updated_goal:
+            self.ledger.goal.core_purpose = updated_goal.get("core_purpose", self.ledger.goal.core_purpose)
+            if "secondary" in updated_goal:
+                self.ledger.goal.secondary = list(updated_goal["secondary"])
+            if "constraints" in updated_goal:
+                self.ledger.goal.constraints = list(updated_goal["constraints"])
+            if "non_goals" in updated_goal:
+                self.ledger.goal.non_goals = list(updated_goal["non_goals"])
+        self.ledger.goal.status = "locked"
+        self.ledger.goal.change_log.append(
+            GoalChangeEntry(turn=turn, action="user_locked_goal", to_value=self.ledger.goal.core_purpose)
+        )
+
+    def apply_user_decision(
+        self,
+        turn: int,
+        action_id: str,
+        branch_topic: str = "",
+        new_core_purpose: str = "",
+    ) -> str | None:
+        """Apply user's explicit choice from the 3-key break-out menu and return anchor prompt if reinjection needed."""
+        p = self.ledger.progress
+        if action_id == "lock_goal":
+            self.lock_goal(turn)
+            return None
+
+        if action_id == "park_and_return":
+            item = branch_topic or p.current_branch or "当前分支"
+            if item not in p.parked_items:
+                p.parked_items.append(item)
+            if item not in self.ledger.goal.secondary:
+                self.ledger.goal.secondary.append(f"（暂存）{item}")
+            p.core_stalled_turns = 0
+            p.consecutive_drift_turns = 0
+            p.consecutive_legit_deep_turns = 0
+            p.current_branch = None
+            p.branch_turns = 0
+            p.status_light = "green"
+            self.pending_anchor_prompt = build_anchor_reinjection_prompt(
+                self.ledger, "park_and_return", extra_note=item
+            )
+            return self.pending_anchor_prompt
+
+        if action_id == "confirm_pivot":
+            old_core = self.ledger.goal.core_purpose
+            updated = new_core_purpose.strip() or f"{old_core}（已确认转向：{branch_topic or p.current_branch}）"
+            self.ledger.goal.core_purpose = updated
+            self.ledger.goal.status = "locked"
+            self.ledger.goal.change_log.append(
+                GoalChangeEntry(turn=turn, action="user_confirmed_pivot", from_value=old_core, to_value=updated)
+            )
+            p.core_stalled_turns = 0
+            p.consecutive_drift_turns = 0
+            p.current_branch = None
+            p.branch_turns = 0
+            p.status_light = "green"
+            self.pending_anchor_prompt = build_anchor_reinjection_prompt(self.ledger, "confirm_pivot")
+            return self.pending_anchor_prompt
+
+        if action_id == "snooze_3":
+            p.snooze_until_turn = turn + 3
+            p.status_light = "blue"
+            return None
+
+        if action_id == "regenerate_hold_stance":
+            self.pending_anchor_prompt = build_anchor_reinjection_prompt(
+                self.ledger, "regenerate_hold_stance", extra_note=branch_topic
+            )
+            return self.pending_anchor_prompt
+
+        if action_id == "accept_new_stance":
+            for s in self.ledger.stances:
+                if branch_topic and (branch_topic in s.topic or s.topic in branch_topic):
+                    s.status = "updated_with_evidence"
+            return None
+
+        return None
+
+    def consume_pending_anchor(self) -> str | None:
+        prompt = self.pending_anchor_prompt
+        self.pending_anchor_prompt = None
+        return prompt
+
+    def pivot_count(self) -> int:
+        return sum(1 for c in self.ledger.goal.change_log if c.action == "user_confirmed_pivot")
+
+    def to_state_dict(self) -> dict[str, Any]:
+        return {
+            "ledger": self.ledger.model_dump(),
+            "history": self.history,
+            "pending_anchor_prompt": self.pending_anchor_prompt,
+            "drift_threshold": self.drift_threshold,
+            "vague_pref_threshold": self.vague_pref_threshold,
+            "legit_deep_checkin": self.legit_deep_checkin,
+        }
+
+    @classmethod
+    def from_state_dict(cls, data: dict[str, Any], judge_client: LLMClient) -> "DriftGuardEngine":
+        eng = cls(
+            judge_client=judge_client,
+            drift_threshold=int(data.get("drift_threshold", 3)),
+            vague_pref_threshold=int(data.get("vague_pref_threshold", 2)),
+            legit_deep_checkin=int(data.get("legit_deep_checkin", 5)),
+        )
+        eng.ledger = ExternalLedger.model_validate(data["ledger"])
+        eng.history = list(data.get("history", []))
+        eng.pending_anchor_prompt = data.get("pending_anchor_prompt")
+        return eng

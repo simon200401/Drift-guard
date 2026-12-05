@@ -1,0 +1,101 @@
+"""Persistent external session store for Drift-Guard MCP server and CLI hooks."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+from pathlib import Path
+from typing import Any, Optional
+
+from dotenv import load_dotenv
+
+from .engine import DriftGuardEngine
+from .llm_client import LLMClient, LLMConfig
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(REPO_ROOT / ".env")
+
+
+def get_store_dir() -> Path:
+    base = Path(os.getenv("DRIFT_GUARD_HOME", str(Path.home() / ".drift-guard")))
+    sessions_dir = base / "sessions"
+    sessions_dir.mkdir(parents=True, exist_ok=True)
+    return sessions_dir
+
+
+def sanitize_session_id(session_id: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9._-]+", "_", session_id.strip())
+    return cleaned[:80] or "default"
+
+
+def make_default_judge_client() -> LLMClient:
+    """Resolve independent judge model config from env or local CLI availability."""
+    provider = os.getenv("DRIFT_GUARD_JUDGE_PROVIDER") or os.getenv("DEFAULT_JUDGE_PROVIDER")
+    model = os.getenv("DRIFT_GUARD_JUDGE_MODEL") or os.getenv("DEFAULT_JUDGE_MODEL")
+    effort = os.getenv("DRIFT_GUARD_JUDGE_EFFORT", "low")
+
+    if not provider:
+        if os.getenv("GEMINI_API_KEY"):
+            provider, model = "gemini", model or "gemini-2.5-flash"
+        elif os.getenv("OPENAI_API_KEY"):
+            provider, model = "openai", model or "gpt-4.1-mini"
+        elif shutil.which("codex") or (Path.home() / ".nvm/versions/node").exists():
+            provider, model = "codex_cli", model or "gpt-6.1-sol"
+        else:
+            provider, model = "gemini_cli", model or "default"
+
+    return LLMClient(
+        LLMConfig(
+            provider=provider,  # type: ignore[arg-type]
+            model=model or "default",
+            reasoning_effort=effort,
+        )
+    )
+
+
+class SessionStore:
+    def __init__(self, sessions_dir: Optional[Path] = None) -> None:
+        self.sessions_dir = sessions_dir or get_store_dir()
+        self.sessions_dir.mkdir(parents=True, exist_ok=True)
+
+    def path_for(self, session_id: str) -> Path:
+        return self.sessions_dir / f"{sanitize_session_id(session_id)}.json"
+
+    def exists(self, session_id: str) -> bool:
+        return self.path_for(session_id).exists()
+
+    def load(self, session_id: str, judge_client: Optional[LLMClient] = None) -> DriftGuardEngine:
+        client = judge_client or make_default_judge_client()
+        p = self.path_for(session_id)
+        if not p.exists():
+            return DriftGuardEngine(judge_client=client)
+        data = json.loads(p.read_text(encoding="utf-8"))
+        return DriftGuardEngine.from_state_dict(data, judge_client=client)
+
+    def save(self, session_id: str, engine: DriftGuardEngine) -> Path:
+        p = self.path_for(session_id)
+        p.write_text(json.dumps(engine.to_state_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
+        return p
+
+    def list_sessions(self) -> list[dict[str, Any]]:
+        items = []
+        for p in sorted(self.sessions_dir.glob("*.json"), key=lambda x: x.stat().st_mtime, reverse=True):
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+                g = data.get("ledger", {}).get("goal", {})
+                prog = data.get("ledger", {}).get("progress", {})
+                items.append(
+                    {
+                        "session_id": p.stem,
+                        "goal_status": g.get("status", "draft"),
+                        "core_purpose": g.get("core_purpose", ""),
+                        "turns": len(data.get("history", [])),
+                        "status_light": prog.get("status_light", "green"),
+                        "core_stalled_turns": prog.get("core_stalled_turns", 0),
+                    }
+                )
+            except Exception:
+                continue
+        return items

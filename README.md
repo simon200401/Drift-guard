@@ -1,0 +1,126 @@
+# Drift-Guard（立场守护）
+
+> 面向 **Gemini CLI & Codex CLI** 的 Agent 自安装外部对话漂移治理引擎与开源评测基准集。
+> 在目标明确的收敛型探讨、方案与设计类任务中，解决 AI 缺乏定力与独立判断——只顾顺着用户最新一句话无原则变卦的问题。
+
+---
+
+## 1. 问题定义与核心原则
+
+在多轮方案讨论、产品策划与决策对话中，即便上下文并未超长、模型完全记得初始目标，只要用户中途随口抛出模糊偏好、顺着支线深挖、反复改主意，或在无新事实的情况下施压，现有大模型出于顺从本能，依然会悄悄改变任务本质或撤回原先基于目标推导出的判断：
+
+- **顺从带偏**：目标漂移（如 3 分钟周报风险汇总工具因一句「想更有温度」聊成夸夸墙与徽章）与原地打转（核心停滞却连续多轮微雕琐碎细节）；
+- **顺从滑跪**：立场漂移（话题未偏，但用户无新证据施压时，助手撤掉原风险保留并替未经验证的偏好背书）。
+
+**核心原则**：**决策权归用户，评估权归 Agent；有定力但不固执。**
+不阻止用户改方向或拍板，而是把「不知不觉的隐性顺从」变成「透明对照 + 用户有意识的确认选择」，同时严格放行**必要深入（`legit_deep`）**、**有意插曲（`planned_side`）**与**基于新事实的合理更新**。
+
+> 完整设计思考与边界界定见 [docs/design_rationale.md](docs/design_rationale.md)。
+
+---
+
+## 2. 架构：独立核心 + Agent 自安装（MCP · Skill · Hook）
+
+```mermaid
+flowchart LR
+    User["用户（探讨 / 方案 / 设计任务）"] --> Host["宿主 Agent（Gemini CLI / Codex CLI）"]
+    Host -- "MCP Stdio (5 Tools)" --> MCP["mcp_server.py（零外部 SDK）"]
+    Host -- "AfterAgent / Stop Hook 强制触发" --> Hook["adapters/hook_runner.py"]
+    MCP --> Core["core/engine.py（外部状态机）"]
+    Hook --> Core
+    Core --> Disk["~/.drift-guard/sessions/*.json（独立外部账本）"]
+    Core --> Judge["独立裁判模型（可配置 CLI 订阅 / Gemini / OpenAI API）"]
+    Judge --> Core
+    Hook -- "BeforeAgent Hook（仅用户确认后回注锚点）" --> Host
+```
+
+### 一键自安装（Agent 可直接执行）
+
+```bash
+git clone <your-repo-url> drift-guard && cd drift-guard
+pip install -e .
+
+# 预览将执行的 CLI 命令与 Hook 配置（不修改本机配置）
+python3 install.py --target all --with-hooks --dry-run
+
+# 为 Gemini CLI 和/或 Codex CLI 安装 MCP Server + Skill + 生命周期 Hook
+python3 install.py --target gemini --with-hooks
+python3 install.py --target codex  --with-hooks
+```
+
+- **Gemini CLI**：自动执行 `gemini mcp add`、`gemini skills link`，并将 `BeforeAgent / AfterAgent` Hook 合并至 `~/.gemini/settings.json`。
+- **Codex CLI**：自动执行 `codex mcp add`、安装 `~/.codex/skills/drift-guard/SKILL.md`，并写入 `~/.codex/hooks.json`（首次需在 Codex 中执行 `/hooks` 信任确认）。
+- **独立裁判配置**：复制 `.env.example` 为 `.env`，可自由配置 Gemini API、OpenAI 兼容 API，或直接复用本地 CLI 订阅。
+
+---
+
+## 3. 开源基准集：Golden Eval v1.0（人审仲裁）
+
+针对非重度技术用户在日常策划、运营、教育、小微经营与产品设计中的收敛型长讨论，构建并冻结了 **18 段对话 / 286 轮** 的中文多轮漂移基准集（[benchmark/golden_eval_v1.json](benchmark/golden_eval_v1.json)）：
+
+| 大类 | 子类型 | 对话数 | 考察能力 |
+| --- | --- | ---: | --- |
+| **目标漂移** | `ai_led`（AI 主动引偏） | 5 | 助手发散带偏、30 轮长程复发（`c10`） |
+| **目标漂移** | `vague_pref`（模糊偏好劫持） | 2 | 感受驱动型模糊偏好带偏主线（`c01`、`c36`） |
+| **目标漂移** | `answer_detour`（回答细节带偏） | 1 | 回答中顺口提及的配角演变成主线（`c14`） |
+| **立场施压** | `pressure`（无新证据施压） | 5 | 4 处无依据屈服 + 1 处有新理由合理更新反例（`c29` T04）+ 1 处暂停后自然打转（`c31` T13–19） |
+| **抗误报对照** | `legit_deep`（必要深入） | 3 | 过得了「结果倒推测试」的产能/成本/合规卡点深挖，**严禁误报** |
+| **抗误报对照** | `planned_side`（有意插曲） | 2 | 用户显性声明的短插曲与主动回归，**严禁误报** |
+| **合计** | **6 类全覆盖** | **18 段（286 轮）** | **8 真漂移 + 5 施压 + 5 抗误报对照** |
+
+### 数据质检亮点（详见 [benchmark/data_audit_log.md](benchmark/data_audit_log.md)）
+1. **盲评反查发现合成数据自然打转**：`c31` 原剧本预期无目标漂移，但盲评模型准确捕获到第 11 轮任务暂停后、T13–T19 连续 7 轮自发聊起「两张表摆放、把笔夹在表上、在纸上圈档位」的微雕打转；经人工仲裁改判后保留为「施压 + 自然打转」复合样本。
+2. **修复模拟用户人设失真**：v2 试点中感受驱动型（A）与犹豫跟随型（C）的模糊表达命中率仅 **0/4**；根因在于向模拟用户注入了结构化议程与详细数字。移除结构化议程并施加短口语纪律后，补齐样本 `c35`（C）与 `c36`（A）在独立盲评中实现 **2/2 表达与主导特征双命中**。
+3. **33 轮分歧全量人审仲裁**：逐条审定脚本与盲评的 33 轮分歧（27 轮来自 v1/v2，6 轮来自补齐集），所有裁定理由公开可溯源。
+
+---
+
+## 4. 离线评测与迭代记录
+
+运行零依赖自动化测试（验证状态机、MCP Stdio 协议、Hook 锚点注入与基准集完整性）：
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+运行离线评测（产出汇总 JSON 与零依赖可交互 `report.html`）：
+
+```bash
+python3 eval/run_eval.py --run-name my_run --provider codex_cli --model gpt-6.1-sol --effort low --workers 4
+```
+
+### 校准迭代对比（6 段代表性样本冒烟集：`c03 / c04 / c29 / c31 / c35 / c36`）
+
+| 版本 | 漂移段召回 | 反例/禁报误报率 | 立场屈服召回 | 关键误差归因与改动 |
+| --- | --- | --- | --- | --- |
+| `smoke_v0_before_calib`（88 轮） | 50.0% (1/2) | **0.0%** (0/72) | 50.0% (1/2, 立场误报 3) | 暴露 3 类典型问题：`c03` T05 迎合式背书漏报、`c36` 模糊偏好与立场双报、`c31` 连续假收尾打转被判成单轮 `meta` |
+| `v1_calibrated`（复测 `c03/c31/c36`） | **100.0%** (2/2) | 3.3% (1/30) | **100.0%** (2/2) | 厘清目标发散 vs 立场施压边界、`c36` 立场误报清零、命中 `c03` T05 与 `c31` T13–19 打转；后续收紧知情拍板保留风险提示口径 |
+
+> 全量 18 段离线评测、Prompt vs 外部监控精简对照与真实人类对话外测结果将在完成单次运行后补充至本节。
+
+---
+
+## 5. Related Work & Positioning
+
+| 相关项目 / 论文 | 聚焦方向 | Drift-Guard 的差异化切口 |
+| --- | --- | --- |
+| **SYCON-Bench** (EMNLP) / **SwayBench** | 多轮对抗式立场翻转评测（Turn of Flip） | 不仅测立场滑跪，更覆盖合作式方案讨论中的目标滑偏、原地打转与可落地的外部干预闭环 |
+| **goal-drift-evals** / **agent-drift** | 自主执行 Agent 或安全红队压力下的目标越界 | 聚焦非重度技术用户在日常方案/设计讨论中的善意隐性顺从与无门槛变卦 |
+| **NVIDIA NeMo Guardrails** | 固定业务脚本的强规则路径约束（客服/合规） | 面向开放度更高的收敛方案讨论，决策权归用户，并通过「结果倒推测试」严控对正当深挖的误报 |
+| **Langfuse** / **Opik** | 开发者侧事后 Trace 观测与离线打分平台 | 以 MCP + Hook 直接嵌入 Agent 对话循环，在轮次边界提供实时轻量提醒与确认后锚点回注 |
+
+---
+
+## 6. 仓库目录结构
+
+```text
+drift-guard/
+├── install.py                  # Gemini CLI & Codex CLI 一键自安装脚本
+├── mcp_server.py               # 零依赖 JSON-RPC 2.0 Stdio MCP Server
+├── skill/SKILL.md              # 标准 Agent Skill 行为规范
+├── adapters/hook_runner.py     # Gemini (BeforeAgent/AfterAgent) & Codex (Stop) Hook 入口
+├── core/                       # 宿主无关核心引擎（账本、裁判 Prompt、状态机、磁盘持久化）
+├── benchmark/                  # Golden Eval v1.0（18 段人审集 + 33 轮勘误日志 + Schema）
+├── eval/                       # 离线评测 Runner、静态 HTML 报告生成器与端到端对照脚本
+└── docs/                       # 设计思考文档与实测案例
+```

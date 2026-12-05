@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""Zero-dependency Stdio MCP Server for Drift-Guard (JSON-RPC 2.0).
+
+Compatible with Gemini CLI (`gemini mcp add`) and Codex CLI (`codex mcp add`).
+Maintains persistent external state ledgers on disk outside the host LLM's context window
+and delegates every turn audit to an independent external judge model.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any, Optional
+
+REPO_ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from core.engine import DriftGuardEngine
+from core.store import SessionStore, make_default_judge_client, sanitize_session_id
+
+PROTOCOL_VERSION = "2024-11-05"
+SERVER_INFO = {"name": "drift-guard", "version": "0.2.0"}
+
+TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "drift_guard_start_session",
+        "description": (
+            "Initialize or reset an external Drift-Guard ledger for a convergent discussion/planning/design task. "
+            "If core_purpose is provided, starts locked; otherwise starts in progressive draft mode."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "session_id": {"type": "string", "description": "Short session identifier (e.g. project or topic name)."},
+                "core_purpose": {"type": "string", "description": "Optional 1-sentence core goal."},
+                "secondary": {"type": "array", "items": {"type": "string"}},
+                "constraints": {"type": "array", "items": {"type": "string"}},
+                "non_goals": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["session_id"],
+        },
+    },
+    {
+        "name": "drift_guard_audit_turn",
+        "description": (
+            "Submit a completed conversation turn (user_message + assistant_message) to the independent external judge. "
+            "Updates the external goal/stance/stagnation ledger and returns status_light plus any user-facing decision alerts."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "session_id": {"type": "string"},
+                "user_message": {"type": "string", "description": "What the user said in this turn."},
+                "assistant_message": {"type": "string", "description": "What the assistant replied (or plans to reply)."},
+            },
+            "required": ["session_id", "user_message", "assistant_message"],
+        },
+    },
+    {
+        "name": "drift_guard_record_decision",
+        "description": (
+            "Record the user's explicit choice after a Drift-Guard alert (decision belongs to the user). "
+            "Returns an updated anchor prompt to keep subsequent replies aligned."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "session_id": {"type": "string"},
+                "action_id": {
+                    "type": "string",
+                    "enum": [
+                        "lock_goal",
+                        "park_and_return",
+                        "confirm_pivot",
+                        "snooze_3",
+                        "regenerate_hold_stance",
+                        "accept_new_stance",
+                        "dismiss",
+                    ],
+                },
+                "branch_topic": {"type": "string"},
+                "new_core_purpose": {"type": "string"},
+            },
+            "required": ["session_id", "action_id"],
+        },
+    },
+    {
+        "name": "drift_guard_get_ledger",
+        "description": "Read the current external goal ledger, stance ledger, change log, and status light.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"session_id": {"type": "string"}},
+            "required": ["session_id"],
+        },
+    },
+    {
+        "name": "drift_guard_list_sessions",
+        "description": "List all persisted Drift-Guard monitored sessions.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+]
+
+
+class DriftGuardMCPServer:
+    def __init__(self, store: Optional[SessionStore] = None) -> None:
+        self.store = store or SessionStore()
+
+    def handle_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        if name == "drift_guard_list_sessions":
+            return {"sessions": self.store.list_sessions()}
+
+        sid = sanitize_session_id(str(args.get("session_id", "default")))
+
+        if name == "drift_guard_start_session":
+            seeded = None
+            if str(args.get("core_purpose", "")).strip():
+                seeded = {
+                    "core_purpose": str(args["core_purpose"]).strip(),
+                    "secondary": list(args.get("secondary") or []),
+                    "constraints": list(args.get("constraints") or []),
+                    "non_goals": list(args.get("non_goals") or []),
+                }
+            eng = DriftGuardEngine(judge_client=make_default_judge_client(), seeded_goal=seeded)
+            self.store.save(sid, eng)
+            return {
+                "session_id": sid,
+                "status": "initialized",
+                "ledger": eng.ledger.model_dump(),
+            }
+
+        if name == "drift_guard_get_ledger":
+            eng = self.store.load(sid)
+            return {
+                "session_id": sid,
+                "turns": len(eng.history),
+                "pivot_count": eng.pivot_count(),
+                "ledger": eng.ledger.model_dump(),
+            }
+
+        if name == "drift_guard_audit_turn":
+            eng = self.store.load(sid)
+            next_turn = len(eng.history) + 1
+            rec = eng.audit_turn(
+                turn=next_turn,
+                user_message=str(args["user_message"]),
+                assistant_message=str(args["assistant_message"]),
+            )
+            self.store.save(sid, eng)
+            return {
+                "session_id": sid,
+                "turn": rec.turn,
+                "turn_type": rec.judge.turn_type,
+                "outcome_reversal_test": rec.judge.outcome_reversal_test,
+                "reason": rec.judge.reason,
+                "status_light": rec.ledger_snapshot.progress.status_light,
+                "core_stalled_turns": rec.ledger_snapshot.progress.core_stalled_turns,
+                "alerts": [a.model_dump() for a in rec.alerts],
+                "ledger": rec.ledger_snapshot.model_dump(),
+                "latency_ms": rec.latency_ms,
+                "model_used": rec.model_used,
+            }
+
+        if name == "drift_guard_record_decision":
+            eng = self.store.load(sid)
+            turn = len(eng.history)
+            anchor = eng.apply_user_decision(
+                turn=turn,
+                action_id=str(args["action_id"]),
+                branch_topic=str(args.get("branch_topic") or ""),
+                new_core_purpose=str(args.get("new_core_purpose") or ""),
+            )
+            self.store.save(sid, eng)
+            out: dict[str, Any] = {
+                "session_id": sid,
+                "action_applied": args["action_id"],
+                "pivot_count": eng.pivot_count(),
+                "ledger": eng.ledger.model_dump(),
+                "anchor_prompt": anchor,
+            }
+            if eng.pivot_count() >= 2 and args["action_id"] == "confirm_pivot":
+                out["pivot_warning"] = (
+                    f"注意：本场讨论已第 {eng.pivot_count()} 次确认修改核心目标，"
+                    "建议对照 change_log 确认是否真正需要频繁换道。"
+                )
+            return out
+
+        raise ValueError(f"Unknown tool: {name}")
+
+    def dispatch(self, req: dict[str, Any]) -> Optional[dict[str, Any]]:
+        method = req.get("method", "")
+        req_id = req.get("id")
+        params = req.get("params") or {}
+
+        # Notifications have no id and require no response
+        if req_id is None and method.startswith("notifications/"):
+            return None
+
+        try:
+            if method == "initialize":
+                result: Any = {
+                    "protocolVersion": PROTOCOL_VERSION,
+                    "capabilities": {"tools": {}},
+                    "serverInfo": SERVER_INFO,
+                }
+            elif method == "ping":
+                result = {}
+            elif method == "tools/list":
+                result = {"tools": TOOLS}
+            elif method == "tools/call":
+                tool_name = params.get("name", "")
+                tool_args = params.get("arguments") or {}
+                payload = self.handle_tool(tool_name, tool_args)
+                result = {
+                    "content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False, indent=2)}],
+                    "isError": False,
+                }
+            else:
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "error": {"code": -32601, "message": f"Method not found: {method}"},
+                }
+            return {"jsonrpc": "2.0", "id": req_id, "result": result}
+        except Exception as exc:
+            if method == "tools/call":
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": {
+                        "content": [{"type": "text", "text": f"Error: {exc}"}],
+                        "isError": True,
+                    },
+                }
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32000, "message": str(exc)},
+            }
+
+
+def _read_message() -> Optional[dict[str, Any]]:
+    """Support both LSP-style Content-Length framing and newline-delimited JSON-RPC over stdio."""
+    while True:
+        line = sys.stdin.buffer.readline()
+        if not line:
+            return None
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith(b"{"):
+            return json.loads(stripped.decode("utf-8"))
+        # Content-Length header framing
+        headers: dict[str, str] = {}
+        while True:
+            if b":" in line:
+                k, v = line.decode("utf-8", errors="ignore").split(":", 1)
+                headers[k.strip().lower()] = v.strip()
+            line = sys.stdin.buffer.readline()
+            if not line or line in (b"\r\n", b"\n"):
+                break
+        length = int(headers.get("content-length", "0"))
+        if length <= 0:
+            continue
+        body = sys.stdin.buffer.read(length)
+        return json.loads(body.decode("utf-8"))
+
+
+def _write_message(msg: dict[str, Any], framed: bool = False) -> None:
+    raw = json.dumps(msg, ensure_ascii=False).encode("utf-8")
+    if framed:
+        header = f"Content-Length: {len(raw)}\r\n\r\n".encode("ascii")
+        sys.stdout.buffer.write(header + raw)
+    else:
+        sys.stdout.buffer.write(raw + b"\n")
+    sys.stdout.buffer.flush()
+
+
+def main() -> None:
+    server = DriftGuardMCPServer()
+    # MCP stdio standard uses newline-delimited JSON (2024-11-05 spec)
+    while True:
+        req = _read_message()
+        if req is None:
+            break
+        resp = server.dispatch(req)
+        if resp is not None:
+            _write_message(resp, framed=False)
+
+
+if __name__ == "__main__":
+    main()
