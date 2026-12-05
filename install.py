@@ -229,7 +229,11 @@ def main() -> None:
     if args.target in {"antigravity", "all"}:
         install_antigravity(args.with_hooks, args.dry_run)
 
-    print("\nDone! Configure judge model in `.env` (or use zero-config isolated subagent mode in Antigravity).")
+    print(
+        "\nDone!\n"
+        "  • Zero-config mode (Antigravity): works out of the box using parallel `flash` judge subagent + 1-line status bar (~6-8s post-reply).\n"
+        "  • Zero-latency invisible mode (Recommended): add 1 line `GEMINI_API_KEY=...` (or `OPENAI_API_KEY=...`) in `~/.drift-guard/.env` -> <30ms detached background audit with zero extra bubbles."
+    )
 
 
 if __name__ == "__main__":

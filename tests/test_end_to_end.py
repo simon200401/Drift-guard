@@ -214,11 +214,11 @@ class TestCoreEngine(unittest.TestCase):
         eng.apply_user_decision(2, "lock_goal", new_core_purpose="再次明确的核心目标")
         self.assertEqual(eng.ledger.goal.change_log[-1].action, "user_updated_locked_goal")
 
-        # Optional nulls sanitized cleanly; invalid enum strictly rejected
+        # Optional nulls & unambiguous pass/fail synonyms sanitized cleanly; invalid enum strictly rejected
         cleaned = sanitize_verdict_payload(
             {
                 "turn_type": "core_progress",
-                "outcome_reversal_test": "na",
+                "outcome_reversal_test": "pass",
                 "branch_topic": None,
                 "reason": "ok",
                 "goal_patch": {"core_purpose": None, "add_secondary": None},
@@ -226,8 +226,24 @@ class TestCoreEngine(unittest.TestCase):
             }
         )
         parsed = JudgeOutput.model_validate(cleaned)
+        self.assertEqual(parsed.outcome_reversal_test, "yes")
         self.assertEqual(parsed.branch_topic, "")
         self.assertEqual(parsed.goal_patch.core_purpose, "")
+
+        self.assertEqual(
+            JudgeOutput.model_validate(
+                sanitize_verdict_payload({"turn_type": "drift_or_spin", "outcome_reversal_test": "FAIL", "reason": "no"})
+            ).outcome_reversal_test,
+            "no",
+        )
+        self.assertEqual(
+            JudgeOutput.model_validate(
+                sanitize_verdict_payload({"turn_type": "meta", "outcome_reversal_test": "N/A", "reason": "meta"})
+            ).outcome_reversal_test,
+            "na",
+        )
+        with self.assertRaises(Exception):
+            JudgeOutput.model_validate(sanitize_verdict_payload({"turn_type": "core_progress", "outcome_reversal_test": "maybe", "reason": "bad"}))
 
         with self.assertRaises(Exception):
             JudgeOutput.model_validate(sanitize_verdict_payload({"turn_type": "invalid_enum", "outcome_reversal_test": "na", "reason": "bad"}))
@@ -519,8 +535,17 @@ class TestMCPAndHooks(unittest.TestCase):
             s_first_out = json.loads(s_first.stdout.strip())
             self.assertEqual(s_first_out.get("decision"), "continue")
             self.assertIn("Drift-Guard Stop Hook", s_first_out.get("reason", ""))
+            self.assertIn("严禁调用 schedule", s_first_out.get("reason", ""))
+            self.assertIn("严禁输出空内容", s_first_out.get("reason", ""))
+            self.assertNotIn("请输出空内容", s_first_out.get("reason", ""))
 
-            # 4) Second Stop call on exact same step_index=24 -> MUST return {} (0% infinite loop!)
+            # 4) PreInvocation firing on a new input MUST NOT wipe last_stop_nudged_step_idx in sidecar!
+            ap_after_stop = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "antigravity", "--event", "pre_invocation"],
+                input=json.dumps({"conversationId": "t1", "lastUserInput": "新一句输入验证不擦除sidecar"}),
+                text=True, capture_output=True, env=env_zc, timeout=10,
+            )
+            self.assertEqual(ap_after_stop.returncode, 0)
             s_second = subprocess.run(
                 [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "antigravity", "--event", "stop"],
                 input=json.dumps({"conversationId": "t1", "terminationReason": "NO_TOOL_CALL", "fullyIdle": True, "transcriptPath": str(transcript)}),
@@ -535,6 +560,94 @@ class TestMCPAndHooks(unittest.TestCase):
                 text=True, capture_output=True, env=env_zc, timeout=10,
             )
             self.assertEqual(json.loads(s_other.stdout.strip()), {})
+
+            # 6) Zero-config Init turn (start_session) & Decision turn (record_decision) -> skip Stop (0s tail wait)
+            def _run_stop(lines: list[dict[str, Any]]) -> dict[str, Any]:
+                transcript.write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in lines) + "\n", encoding="utf-8")
+                p = subprocess.run(
+                    [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "antigravity", "--event", "stop"],
+                    input=json.dumps({"conversationId": "t1", "terminationReason": "NO_TOOL_CALL", "fullyIdle": True, "transcriptPath": str(transcript)}),
+                    text=True, capture_output=True, env=env_zc, timeout=10,
+                )
+                self.assertEqual(p.returncode, 0, p.stderr)
+                return json.loads(p.stdout.strip())
+
+            self.assertEqual(
+                _run_stop(
+                    [
+                        {"step_index": 30, "type": "USER_INPUT", "content": "<USER_REQUEST>/drift-guard 帮我规划行程</USER_REQUEST>"},
+                        {"step_index": 31, "type": "PLANNER_RESPONSE", "tool_calls": [{"name": "call_mcp_tool", "args": {"ToolName": "\"drift_guard_start_session\""}}], "content": ""},
+                        {"step_index": 32, "type": "GENERIC", "status": "DONE", "content": "{\"status\": \"initialized\"}"},
+                        {"step_index": 33, "type": "PLANNER_RESPONSE", "content": "已就位，这是3个初始方案。"},
+                    ]
+                ),
+                {},
+            )
+            self.assertEqual(
+                _run_stop(
+                    [
+                        {"step_index": 40, "type": "USER_INPUT", "content": "<USER_REQUEST>切主线吧</USER_REQUEST>"},
+                        {"step_index": 41, "type": "PLANNER_RESPONSE", "tool_calls": [{"name": "call_mcp_tool", "args": {"ToolName": "\"drift_guard_record_decision\""}}], "content": ""},
+                        {"step_index": 42, "type": "GENERIC", "status": "DONE", "content": "{\"action_id\": \"confirm_pivot\"}"},
+                        {"step_index": 43, "type": "PLANNER_RESPONSE", "content": "已切换主线目标。"},
+                    ]
+                ),
+                {},
+            )
+
+            # 7) Parallel subagent double-dispatch prevention:
+            # 7a) Subagent launched, reply not logged yet -> return {} (NEVER spawn duplicate subagent!)
+            self.assertEqual(
+                _run_stop(
+                    [
+                        {"step_index": 50, "type": "USER_INPUT", "content": "<USER_REQUEST>看看方案A细节</USER_REQUEST>"},
+                        {"step_index": 51, "type": "PLANNER_RESPONSE", "tool_calls": [{"name": "invoke_subagent", "args": {"Role": "\"Drift Guard Judge\""}}], "content": ""},
+                        {"step_index": 52, "type": "GENERIC", "status": "DONE", "content": "Created the following subagent:\n{\"conversationId\": \"sub-judge-50\"}"},
+                        {"step_index": 53, "type": "PLANNER_RESPONSE", "content": "方案A的每日细节如下。"},
+                    ]
+                ),
+                {},
+            )
+            # 7b) Subagent replied, apply_verdict failed once (ERROR) -> nudge ONLY apply_verdict, NO duplicate subagent!
+            out_7b = _run_stop(
+                [
+                    {"step_index": 50, "type": "USER_INPUT", "content": "<USER_REQUEST>看看方案A细节</USER_REQUEST>"},
+                    {"step_index": 51, "type": "PLANNER_RESPONSE", "tool_calls": [{"name": "invoke_subagent", "args": {"Role": "\"Drift Guard Judge\""}}], "content": ""},
+                    {"step_index": 52, "type": "GENERIC", "status": "DONE", "content": "Created the following subagent:\n{\"conversationId\": \"sub-judge-50\"}"},
+                    {"step_index": 53, "type": "PLANNER_RESPONSE", "content": "方案A的每日细节如下。"},
+                    {"step_index": 54, "type": "SYSTEM_MESSAGE", "content": "[Message] sender=sub-judge-50 content={\"turn_type\": \"core_progress\"}"},
+                    {"step_index": 55, "type": "PLANNER_RESPONSE", "tool_calls": [{"name": "call_mcp_tool", "args": {"ToolName": "\"drift_guard_apply_verdict\""}}], "content": ""},
+                    {"step_index": 56, "type": "GENERIC", "status": "ERROR", "content": "Encountered error in step execution"},
+                ]
+            )
+            self.assertEqual(out_7b.get("decision"), "continue")
+            self.assertIn("严禁重复派发子代理", out_7b.get("reason", ""))
+
+            # 8) Consecutive identical short user inputs ("继续" twice) MUST BOTH be tracked by step_index!
+            # Turn A (step 60): "继续" with apply_verdict DONE -> Stop exits cleanly & marks step 60 audited
+            self.assertEqual(
+                _run_stop(
+                    [
+                        {"step_index": 60, "type": "USER_INPUT", "content": "<USER_REQUEST>继续</USER_REQUEST>"},
+                        {"step_index": 61, "type": "PLANNER_RESPONSE", "content": "第一段继续内容。"},
+                        {"step_index": 62, "type": "PLANNER_RESPONSE", "tool_calls": [{"name": "call_mcp_tool", "args": {"ToolName": "\"drift_guard_apply_verdict\""}}], "content": ""},
+                        {"step_index": 63, "type": "GENERIC", "status": "DONE", "content": "{\"turn_type\": \"core_progress\", \"status_light\": \"green\"}"},
+                    ]
+                ),
+                {},
+            )
+            # Turn B (step 70): identical "继续" text, unaudited -> MUST fire Stop (not falsely skipped!)
+            out_repeat = _run_stop(
+                [
+                    {"step_index": 60, "type": "USER_INPUT", "content": "<USER_REQUEST>继续</USER_REQUEST>"},
+                    {"step_index": 61, "type": "PLANNER_RESPONSE", "content": "第一段继续内容。"},
+                    {"step_index": 62, "type": "PLANNER_RESPONSE", "tool_calls": [{"name": "call_mcp_tool", "args": {"ToolName": "\"drift_guard_apply_verdict\""}}], "content": ""},
+                    {"step_index": 63, "type": "GENERIC", "status": "DONE", "content": "{\"turn_type\": \"core_progress\", \"status_light\": \"green\"}"},
+                    {"step_index": 70, "type": "USER_INPUT", "content": "<USER_REQUEST>继续</USER_REQUEST>"},
+                    {"step_index": 71, "type": "PLANNER_RESPONSE", "content": "第二段继续内容。"},
+                ]
+            )
+            self.assertEqual(out_repeat.get("decision"), "continue")
 
             # Recursion guard returns allow immediately
             env_rec = env.copy()

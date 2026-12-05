@@ -24,7 +24,7 @@
 ```mermaid
 flowchart LR
     User["用户（探讨 / 方案 / 设计任务）"] --> Host["宿主 Agent（Gemini CLI / Codex CLI）"]
-    Host -- "MCP Stdio (5 Tools)" --> MCP["mcp_server.py（零外部 SDK）"]
+    Host -- "MCP Stdio (6 Tools)" --> MCP["mcp_server.py（零外部 SDK）"]
     Host -- "AfterAgent / Stop Hook 强制触发" --> Hook["adapters/hook_runner.py"]
     MCP --> Core["core/engine.py（外部状态机）"]
     Hook --> Core
@@ -51,8 +51,10 @@ python3 install.py --target antigravity --with-hooks
 
 - **Gemini CLI**：自动执行 `gemini mcp add -s user`、`gemini skills link --scope user --consent`，并将 `BeforeAgent / AfterAgent` Hook 合并至 `~/.gemini/settings.json`。
 - **Codex CLI**：自动执行 `codex mcp add`、安装 `~/.codex/skills/drift-guard/SKILL.md`，并写入 `~/.codex/hooks.json`（首次需在 Codex 中执行 `/hooks` 信任确认）。
-- **Antigravity**：打包为单一命名空间插件 `~/.gemini/config/plugins/drift-guard/`（含 `plugin.json`、`mcp_config.json`、`hooks.json`、`skills/drift-guard/SKILL.md`），支持「外部 API/CLI 裁判」与「零配置隔离 `flash` 子 Agent 裁判（`drift_guard_apply_verdict`）」双模式，开箱即用。
-- **独立裁判配置**：复制 `.env.example` 为 `.env`，可自由配置 Gemini API、OpenAI 兼容 API，或直接复用本地 CLI 订阅。
+- **Antigravity**：打包为单一命名空间插件 `~/.gemini/config/plugins/drift-guard/`（含 `plugin.json`、`mcp_config.json`、`hooks.json`、`skills/drift-guard/SKILL.md`），内置两种运行模式：
+  - **零配置开箱模式（默认）**：无需 API Key，第 1 轮初始化 0 等待，第 2 轮起以并行 `flash` 隔离裁判 + `Stop` Hook 防漏兜底 + 1 行实时状态条运行（主回复后约 6–8 秒完成入账）。
+  - **完全无感模式（推荐）**：在 `~/.drift-guard/.env` 写一行 `GEMINI_API_KEY=...` 或 `OPENAI_API_KEY=...`，`Stop` Hook 自动切换为 `<30ms` 脱离后台 Python 进程，全轮次 0 尾随等待、0 额外气泡。
+- **独立裁判配置**：复制 `.env.example` 为 `.env`（或 `~/.drift-guard/.env`），可自由配置 Gemini API、OpenAI 兼容 API，或直接复用本地 CLI 订阅。
 
 ---
 

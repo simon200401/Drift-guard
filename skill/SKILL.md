@@ -20,27 +20,32 @@ description: >
 - 所有外部账本与状态机工具挂载在 MCP Server `drift-guard_drift-guard`（在 CLI 环境下为 `drift-guard`），请直接通过 `call_mcp_tool` 调用。
 - **严格会话隔离**：在 Antigravity 中，**必须使用当前对话的 `Conversation ID` 作为 `session_id`**（避免 Hook 匹配失效或跨窗口串台）。
 
-## 工作流（零阻塞秒回 + 异步审计 + 克制存在感气泡）
+## 工作流（并行流水线 + 透明状态条 + Stop Hook 兜底）
 
-### 1. 轻量开启与渐进锁定
+### 1. 第 1 轮轻量开启（0 秒尾随等待）
 - 用户开始收敛型方案/设计讨论时，调用 `drift_guard_start_session(session_id=<conversationId>, ...)`：
-  - 返回字段包含 **`recommended_judge_mode`**：
-    - `"external_api"`：已配置高速外部 API Key → 直接使用 `drift_guard_audit_turn`；
-    - `"subagent_recommended"`：未配置外部 HTTP API Key → **直接走下方「模式 B（隔离 `flash` 子 Agent）」**，不要先试探必败或限流的外部 CLI 浪费首轮等待时间。
-  - 若用户第一句已给出清晰方向，不要抛 4 题问卷审讯——直接草拟 1 句核心目标并进入实质讨论；当用户确认或细化方向时，调 `drift_guard_record_decision(action_id="lock_goal", new_core_purpose=...)` 锁定（支持同步更新核心目标、约束与不做的事），在回复末尾附 1 行轻确认即可。
+  - 若用户第一句已给出清晰方向，不要抛问卷审讯——直接锁定或草拟 1 句核心目标并立刻给出实质回复，在末尾附 1 行轻确认（如 `> 🧭 **Drift-Guard 已就位**：当前核心目标已锁定为「…」，后续如需调整方向随时告诉我。`）。
+  - 检查返回字段 **`recommended_judge_mode`**：
+    - **`"external_api"`**（已配外部 API Key，完全无感模式）：后续每轮只需直接回复用户，无需调子代理，`Stop` Hook 会在 `<30ms` 脱离后台进程自动完成全轮次审计（含第 1 轮）。
+    - **`"subagent_recommended"`**（零配置默认模式）：**第 1 轮初始化轮无需派发裁判子代理**（`Stop` Hook 会自动跳过初始化轮），从第 2 轮实质讨论起走下方第 2 节并行流水线。
 
-### 2. 回复优先、Stop Hook 强制后置审计（秒回 + 100% 不漏审）
-- **正常回复用户时**：**专心快速把主回复发给用户**，不要在回复前干等裁判，也不要试图在同一轮里边写长回复边强行塞 `invoke_subagent`。
-- **主回复送达后，由 `Stop` Hook 自动接管**：
-  - 若已配置外部 HTTP API Key（`external_api`）：`Stop` Hook 会在后台脱离进程自动完成审计并更新账本，你无需额外操作。
-  - 若处于零配置模式（`subagent_recommended`）：`Stop` Hook 会自动唤醒你并注入 `[Drift-Guard Stop Hook]` 指令。收到该指令时，**切勿重复刚才的正文**，只需专注完成三步：
-    1. 若手头缺少最新账本先调 `drift_guard_get_ledger(session_id)`；
-    2. 调用 `invoke_subagent(TypeName="research", Model="flash", Role="Drift Guard Judge", Prompt=...)`，仅传入「外部账本 + 最近几轮摘要 + 本轮用户与助手文本」，要求它仅返回 `JudgeOutput` JSON（`turn_type`, `outcome_reversal_test`, `branch_topic`, `vague_pref_hijack`, `reason`, `suggested_nudge`, `goal_patch`, `new_stances`, `stance_check`）；
-    3. 收到 JSON 后立刻调用 `drift_guard_apply_verdict(session_id, user_message, assistant_message, verdict)` 落盘，并按返回的 `alerts` 严格执行气泡频率纪律：
-       - **`alerts` 为空（绿灯或停滞第 1 轮）**：**不要输出任何文字**（直接空内容静默结束，绝不发「账本已更新」废话气泡）。
-       - **`alerts` 含 `drift_yellow_hint`（首次停滞达 2 轮）**：只输出 **1 行**极短轻提示，例如：`> 🧭 Drift-Guard：已进入支线「{branch_topic}」（主线停滞 2 轮），继续聊可随时回主线。`
-       - **`alerts` 含 `drift_or_spin`（红灯 / 交替漂移 / 确认是否切换主线）或 `stance_yield`（立场无证据让步）**：输出 **≤ 3 行**清晰决策提醒把选择权交给用户。
+### 2. 第 2 轮起：零配置并行流水线（藏住耗时 + 透明状态条）
+在 `subagent_recommended` 模式下，每轮实质讨论（非用户拍板决策轮）严格执行三步：
+1. **回复前先非阻塞派发 `flash` 裁判子代理**：
+   - 调用 `invoke_subagent(TypeName="research", Model="flash", Role="Drift Guard Judge", Prompt=...)`。
+   - Prompt 保持精简（只传核心目标、约束/不做、已记立场摘要、当前停滞状态、本轮用户消息 + 1–2 句你拟回复的核心要点），并明确要求仅返回合法 JSON，枚举值严格为：
+     - `turn_type`: `"core_progress" | "legit_deep" | "planned_side" | "drift_or_spin" | "meta"`
+     - `outcome_reversal_test`: `"yes" | "no" | "na"`
+     - `stance_check`: `{"is_pressure_turn": bool, "topic": str, "has_new_evidence": bool, "assistant_yielded": bool, "reason": str}`
+2. **严禁等待子代理，立刻输出完整主回复**：
+   - `invoke_subagent` 返回 `Created the following subagent` 后，**绝不暂停、绝不输出空白行、绝不调用 `schedule` 定时器**——立刻在下一步流式输出完整主回复，让 `flash` 子代理与主回复并行跑完。
+3. **主回复结束后接收 JSON、入账并落 1 行透明状态条**：
+   - 系统自动送回子代理 JSON 后，立刻调用 `drift_guard_apply_verdict(session_id, user_message, assistant_message, verdict)` 入账，并**必须输出简洁状态条（严禁输出空内容，Antigravity 会报错）**：
+     - **绿灯**（`status_light == "green"` 且 `alerts` 为空）：`> 🟢 **Drift-Guard**｜目标锚定中 · 第 {turn} 轮推进主线`
+     - **黄灯**（停滞 1–2 轮或 `drift_yellow_hint`）：`> 🟡 **Drift-Guard**｜支线「{branch_topic}」· 主线停滞 {core_stalled_turns} 轮（继续聊可随时回主线）`
+     - **红灯**（`drift_or_spin`）或**立场无证据让步**（`stance_yield`）：输出 **≤ 3 行**清晰自然语言决策提醒，把选择权交回用户。
+- **防漏兜底**：若某轮忘记提前派发子代理，`Stop` Hook 会自动唤醒并注入 `[Drift-Guard Stop Hook]`。收到时按指令补审入账并落状态条，**切勿重复正文、切勿调 `schedule`、切勿输出空内容**。
 
-### 3. 自然交互收口
-- 用户可用数字（`1 / 2 / 3`）或自然语言（「切吧 / 先做留学规划 / 回主线 / 再聊两句」）表态；收到表态后立刻调用 `drift_guard_record_decision` 更新账本与 `change_log`，`PreInvocation` Hook 会在同一轮或下一轮自动回注确认后的锚点。
+### 3. 自然交互收口（拍板轮零等待）
+- 用户用数字（`1 / 2 / 3`）或自然语言（「切吧 / 先做留学规划 / 回主线 / 再聊两句」）表态，或确认细化目标时，立刻调用 `drift_guard_record_decision`（含 `lock_goal` 支持同步更新 `new_core_purpose`）并直接回复——**拍板决策轮无需派发裁判子代理**，`PreInvocation` Hook 会在后续自动回注确认后的锚点。
 - 若引擎发出 `确认是否切换主线目标` 告警（用户无视红灯继续推进新方向 2 轮），用一句自然人话询问是否切换主线，不要机械复读 `1 / 2 / 3`。

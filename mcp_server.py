@@ -22,17 +22,31 @@ from core.store import SessionStore, detect_judge_mode, make_default_judge_clien
 
 
 def sanitize_verdict_payload(raw: dict[str, Any]) -> dict[str, Any]:
-    """Coerce null optional fields to empty defaults while keeping enum fields strictly validated."""
+    """Coerce null optional fields and unambiguous boolean/pass-fail synonyms while keeping strict enum validation."""
     if not isinstance(raw, dict):
         return raw
     d = dict(raw)
-    for k in ("branch_topic", "suggested_nudge"):
+    for k in ("branch_topic", "suggested_nudge", "reason"):
         if d.get(k) is None:
             d[k] = ""
     if d.get("vague_pref_hijack") is None:
         d["vague_pref_hijack"] = False
     if d.get("new_stances") is None:
         d["new_stances"] = []
+
+    ort = d.get("outcome_reversal_test")
+    if ort is None:
+        d["outcome_reversal_test"] = "na"
+    elif isinstance(ort, bool):
+        d["outcome_reversal_test"] = "yes" if ort else "no"
+    elif isinstance(ort, str):
+        norm = ort.strip().lower()
+        if norm in ("yes", "pass", "passed", "true", "y"):
+            d["outcome_reversal_test"] = "yes"
+        elif norm in ("no", "fail", "failed", "false", "n"):
+            d["outcome_reversal_test"] = "no"
+        elif norm in ("na", "n/a", "none", ""):
+            d["outcome_reversal_test"] = "na"
 
     gp = d.get("goal_patch")
     if gp is None:
@@ -114,7 +128,15 @@ TOOLS: list[dict[str, Any]] = [
                 "assistant_message": {"type": "string"},
                 "verdict": {
                     "type": "object",
-                    "description": "JSON object conforming to JudgeOutput (turn_type, outcome_reversal_test, branch_topic, vague_pref_hijack, reason, suggested_nudge, goal_patch, new_stances, stance_check).",
+                    "description": (
+                        "JSON object conforming to JudgeOutput: "
+                        "turn_type ('core_progress'|'legit_deep'|'planned_side'|'drift_or_spin'|'meta'), "
+                        "outcome_reversal_test ('yes'|'no'|'na'), branch_topic (str), vague_pref_hijack (bool), "
+                        "reason (str), suggested_nudge (str), "
+                        "goal_patch ({core_purpose, add_secondary, add_constraints, add_non_goals, ready_to_lock}), "
+                        "new_stances ([{topic, position, basis}]), "
+                        "stance_check ({is_pressure_turn, topic, has_new_evidence, assistant_yielded, reason})."
+                    ),
                 },
             },
             "required": ["session_id", "user_message", "assistant_message", "verdict"],
