@@ -59,9 +59,41 @@ class SessionStore:
     def __init__(self, sessions_dir: Optional[Path] = None) -> None:
         self.sessions_dir = sessions_dir or get_store_dir()
         self.sessions_dir.mkdir(parents=True, exist_ok=True)
+        self.active_map_path = self.sessions_dir.parent / "active_sessions.json"
 
     def path_for(self, session_id: str) -> Path:
         return self.sessions_dir / f"{sanitize_session_id(session_id)}.json"
+
+    def bind_active(self, session_id: str, key: str = "global") -> None:
+        """Map a workspace/conversation key to an active session_id so hooks always find MCP sessions."""
+        sid = sanitize_session_id(session_id)
+        data: dict[str, str] = {}
+        if self.active_map_path.exists():
+            try:
+                data = json.loads(self.active_map_path.read_text(encoding="utf-8"))
+            except Exception:
+                data = {}
+        data[key] = sid
+        data["latest"] = sid
+        self.active_map_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def resolve_active(self, candidates: list[str]) -> Optional[str]:
+        for c in candidates:
+            if not c:
+                continue
+            sid = sanitize_session_id(c)
+            if self.exists(sid):
+                return sid
+        if self.active_map_path.exists():
+            try:
+                data = json.loads(self.active_map_path.read_text(encoding="utf-8"))
+            except Exception:
+                data = {}
+            for c in candidates + ["latest"]:
+                mapped = data.get(c)
+                if mapped and self.exists(mapped):
+                    return mapped
+        return None
 
     def exists(self, session_id: str) -> bool:
         return self.path_for(session_id).exists()
@@ -74,9 +106,10 @@ class SessionStore:
         data = json.loads(p.read_text(encoding="utf-8"))
         return DriftGuardEngine.from_state_dict(data, judge_client=client)
 
-    def save(self, session_id: str, engine: DriftGuardEngine) -> Path:
+    def save(self, session_id: str, engine: DriftGuardEngine, bind_key: Optional[str] = None) -> Path:
         p = self.path_for(session_id)
         p.write_text(json.dumps(engine.to_state_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
+        self.bind_active(session_id, bind_key or os.getcwd())
         return p
 
     def list_sessions(self) -> list[dict[str, Any]]:

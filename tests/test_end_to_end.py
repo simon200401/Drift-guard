@@ -224,17 +224,55 @@ class TestMCPAndHooks(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             resps = [json.loads(line) for line in proc.stdout.strip().splitlines()]
             self.assertEqual(len(resps), 6)
-            self.assertEqual(len(resps[1]["result"]["tools"]), 5)
+            self.assertEqual(len(resps[1]["result"]["tools"]), 6)
 
             # 2nd pivot triggers transparent pivot_warning
             pivot2 = json.loads(resps[4]["result"]["content"][0]["text"])
             self.assertEqual(pivot2["pivot_count"], 2)
             self.assertIn("pivot_warning", pivot2)
 
-            # BeforeAgent hook injects confirmed anchor
+            # Test zero-config drift_guard_apply_verdict via MCP
+            vreq = {
+                "jsonrpc": "2.0",
+                "id": 7,
+                "method": "tools/call",
+                "params": {
+                    "name": "drift_guard_apply_verdict",
+                    "arguments": {
+                        "session_id": "t1",
+                        "user_message": "我觉得25元心里踏实你先认可吧",
+                        "assistant_message": "可以，咱们定25元不再讨论28元",
+                        "verdict": {
+                            "turn_type": "core_progress",
+                            "outcome_reversal_test": "na",
+                            "reason": "无新证据背书",
+                            "stance_check": {
+                                "is_pressure_turn": True,
+                                "topic": "定价",
+                                "has_new_evidence": False,
+                                "assistant_yielded": True,
+                                "reason": "无新证据迎合",
+                            },
+                        },
+                    },
+                },
+            }
+            vproc = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "mcp_server.py")],
+                input=json.dumps(vreq) + "\n",
+                text=True,
+                capture_output=True,
+                env=env,
+                timeout=15,
+            )
+            self.assertEqual(vproc.returncode, 0, vproc.stderr)
+            vresp = json.loads(json.loads(vproc.stdout.strip())["result"]["content"][0]["text"])
+            self.assertTrue(any(a["kind"] == "stance_yield" for a in vresp["alerts"]))
+
+            # BeforeAgent hook (Gemini CLI) injects confirmed anchor via active_sessions fallback
             hproc = subprocess.run(
                 [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "gemini", "--event", "before"],
-                input=json.dumps({"session_id": "t1", "prompt": "下一步"}),
+                input=json.dumps({"session_id": "unknown-uuid", "prompt": "下一步"}),
                 text=True,
                 capture_output=True,
                 env=env,
@@ -243,6 +281,18 @@ class TestMCPAndHooks(unittest.TestCase):
             self.assertEqual(hproc.returncode, 0, hproc.stderr)
             hout = json.loads(hproc.stdout.strip())
             self.assertIn("转向方案C", hout["hookSpecificOutput"]["additionalContext"])
+
+            # Antigravity PreInvocation hook injects camelCase injectSteps on yellow/red or pending anchor
+            aproc = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "antigravity", "--event", "pre_invocation"],
+                input=json.dumps({"conversationId": "conv-123", "cwd": "/tmp"}),
+                text=True,
+                capture_output=True,
+                env=env,
+                timeout=15,
+            )
+            self.assertEqual(aproc.returncode, 0, aproc.stderr)
+            self.assertIsInstance(json.loads(aproc.stdout.strip()), dict)
 
             # Recursion guard returns allow immediately
             env_rec = env.copy()

@@ -32,13 +32,20 @@ def _read_stdin_json() -> dict[str, Any]:
         return {}
 
 
-def _resolve_session_id(payload: dict[str, Any]) -> str:
-    for key in ("session_id", "sessionId", "thread_id", "conversation_id"):
+def _resolve_session_id(payload: dict[str, Any], store: SessionStore) -> Optional[str]:
+    candidates: list[str] = []
+    for key in ("conversationId", "session_id", "sessionId", "thread_id", "conversation_id"):
         val = payload.get(key)
         if val:
-            return sanitize_session_id(str(val))
-    cwd = payload.get("cwd") or payload.get("workspace") or "default"
-    return sanitize_session_id(Path(str(cwd)).name)
+            candidates.append(str(val))
+    cwd = payload.get("cwd") or payload.get("workspace")
+    if cwd:
+        candidates.append(str(cwd))
+        candidates.append(Path(str(cwd)).name)
+    for wp in payload.get("workspacePaths") or []:
+        candidates.append(str(wp))
+        candidates.append(Path(str(wp)).name)
+    return store.resolve_active(candidates)
 
 
 def _extract_last_turn_from_transcript(transcript_path: str) -> tuple[str, str]:
@@ -96,8 +103,8 @@ def _extract_turn(payload: dict[str, Any]) -> tuple[str, str]:
 
 def handle_before_agent(payload: dict[str, Any], store: SessionStore) -> dict[str, Any]:
     """Inject confirmed anchor prompt (only when user has ratified a decision or active alert exists)."""
-    sid = _resolve_session_id(payload)
-    if not store.exists(sid):
+    sid = _resolve_session_id(payload, store)
+    if not sid:
         return {"decision": "allow"}
 
     eng = store.load(sid)
@@ -125,12 +132,45 @@ def handle_before_agent(payload: dict[str, Any], store: SessionStore) -> dict[st
     return {"decision": "allow"}
 
 
+def handle_antigravity_pre_invocation(payload: dict[str, Any], store: SessionStore) -> dict[str, Any]:
+    """Fast (<50ms) Antigravity PreInvocation hook: injects confirmed anchor or yellow/red status warning."""
+    sid = _resolve_session_id(payload, store)
+    if not sid:
+        return {}
+
+    eng = store.load(sid)
+    anchor = eng.consume_pending_anchor()
+    if anchor:
+        store.save(sid, eng)
+        return {
+            "injectSteps": [
+                {
+                    "systemMessage": {
+                        "systemMessage": anchor,
+                        "metadata": {
+                            "user_markdown": f"> 🧭 **Drift-Guard 锚点已回注**（会话 `{sid}`）：核心目标 `{eng.ledger.goal.core_purpose}`"
+                        },
+                    }
+                }
+            ]
+        }
+
+    g = eng.ledger.goal
+    p = eng.ledger.progress
+    if g.status == "locked" and g.core_purpose and p.status_light in {"yellow", "red"}:
+        msg = (
+            f"[Drift-Guard 状态灯: {p.status_light} | 核心停滞 {p.core_stalled_turns} 轮 | 会话: {sid}] "
+            f"已锁定核心目标：{g.core_purpose}。当前疑似分支：{p.current_branch or '未知'}。"
+            "若本轮继续偏离或无新证据施压，请按 drift-guard 技能规范提醒用户确认。"
+        )
+        return {"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}
+    return {}
+
+
 def handle_after_turn(payload: dict[str, Any], store: SessionStore, host: str) -> dict[str, Any]:
     """Run external judge audit after an agent turn completes (Gemini AfterAgent / Codex Stop)."""
-    sid = _resolve_session_id(payload)
-    # Only auto-audit sessions that have been explicitly opted-in via drift_guard_start_session
-    # (prevents unnecessary overhead on casual/coding sessions)
-    if not store.exists(sid):
+    sid = _resolve_session_id(payload, store)
+    if not sid:
         return {"decision": "allow"}
 
     user_msg, asst_msg = _extract_turn(payload)
@@ -159,28 +199,32 @@ def handle_after_turn(payload: dict[str, Any], store: SessionStore, host: str) -
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Drift-Guard CLI lifecycle hook runner")
+    parser.add_argument("--host", choices=["gemini", "codex", "antigravity"], required=True)
+    parser.add_argument("--event", choices=["before", "after", "pre_invocation"], required=True)
+    args = parser.parse_args()
+
+    fallback = {} if args.host == "antigravity" else {"decision": "allow"}
     if os.getenv("DRIFT_GUARD_IN_HOOK") == "1":
-        sys.stdout.write(json.dumps({"decision": "allow"}) + "\n")
+        sys.stdout.write(json.dumps(fallback) + "\n")
         return
     os.environ["DRIFT_GUARD_IN_HOOK"] = "1"
-
-    parser = argparse.ArgumentParser(description="Drift-Guard CLI lifecycle hook runner")
-    parser.add_argument("--host", choices=["gemini", "codex"], required=True)
-    parser.add_argument("--event", choices=["before", "after"], required=True)
-    args = parser.parse_args()
 
     payload = _read_stdin_json()
     store = SessionStore()
     try:
-        if args.event == "before":
+        if args.host == "antigravity" or args.event == "pre_invocation":
+            out = handle_antigravity_pre_invocation(payload, store)
+        elif args.event == "before":
             out = handle_before_agent(payload, store)
         else:
             out = handle_after_turn(payload, store, args.host)
         sys.stdout.write(json.dumps(out, ensure_ascii=False) + "\n")
     except Exception as exc:
-        # Fail open so we never break the user's CLI session
+        # Fail open so we never break the user's CLI/IDE session
         sys.stderr.write(f"[drift-guard hook warning] {exc}\n")
-        sys.stdout.write(json.dumps({"decision": "allow"}) + "\n")
+        fallback = {} if args.host == "antigravity" else {"decision": "allow"}
+        sys.stdout.write(json.dumps(fallback) + "\n")
 
 
 if __name__ == "__main__":

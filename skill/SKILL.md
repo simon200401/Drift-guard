@@ -5,44 +5,42 @@ description: >
   Monitors whether the assistant loses independent judgment (caving to unsubstantiated user pressure)
   or lets the task essence drift/spin away without explicit user ratification.
   Use when conducting multi-turn planning, product design, scheme evaluation, or constrained decision discussions.
-  Do NOT activate for casual chat, open-ended creative brainstorming without a goal, or code-correctness review.
+  Do NOT activate for casual chat, open-ended brainstorming without a goal, or code-correctness review.
 ---
 
-# Drift-Guard（立场守护）Agent Skill
+# Drift-Guard（立场守护）
 
-## 适用边界
-- **适用**：目标相对明确的**收敛型探讨、方案、设计、决策任务**（如活动策划、产品方案、运营选型、多约束决策）。
-- **不适用**：无明确目标的开放闲聊/纯脑暴、代码语法与正确性审查。
+## 适用边界与核心原则
+- **仅用于**：目标相对明确的**收敛型探讨、方案、设计、决策任务**（不做闲聊、不做开放式纯脑暴、不做代码正确性审查）。
+- **核心原则**：**决策权归用户，评估权归 Agent；有定力但不固执。**
+  - 严禁误打扰**必要深入（`legit_deep`，过得了「结果倒推测试」）**、**有意插曲（`planned_side`）**、**基于新事实的合理更新**，以及**用户知情拍板后助手保留风险提示的配合**。
 
-## 核心原则
-1. **决策权归用户，评估权归 Agent**：不阻止用户改方向或拍板，但要把「隐性顺从」变成「显性对照与用户确认」。
-2. **有定力 ≠ 死板固执**：
-   - 遇到决定核心方案生死的卡点深挖（过得了「结果倒推测试」），属于**必要深入（`legit_deep`）**，不得打断；
-   - 用户显性声明暂时岔开几轮再回主线（`planned_side`），必须尊重；
-   - 用户给出真正的新事实/新约束时，应当合理更新判断并说明原因。
-3. **外部状态与独立裁判**：目标、立场与停滞计数均由 `drift-guard` MCP 工具维护在主对话上下文之外，不依赖记忆自觉。
+## 零配置双模运行机制（开箱即用）
 
-## 标准工作流（通过 `drift-guard` MCP 工具执行）
+所有目标账本、立场账本、停滞计数与升级阈值均由 `drift-guard` MCP Server 维护在主对话上下文之外（`~/.drift-guard/sessions/`）。
 
-### 1. 任务开启 / 渐进建账
-- 当用户开启一个有明确主题的方案/设计讨论时，调用 `drift_guard_start_session`（用一个简短的 `session_id`，如话题英文或拼音简称）：
-  - 若目标已清晰，可先在草稿中写入一句话 `core_purpose` 及已出现的约束；
-  - 若开场较模糊，留空进入**草稿态（Draft）**，在第 2–3 轮目标成形时请用户花 10 秒确认并调 `drift_guard_record_decision(action_id="lock_goal")` 锁定。
+### 1. 开启与渐进锁定
+- 用户开始收敛型方案/设计讨论（或明确提出开启立场守护）时，立即调用 `drift_guard_start_session(session_id=...)`：
+  - 若目标已清晰，传入 `core_purpose`、`constraints`、`non_goals` 直接锁定，并在回复末尾用 **1 行轻提示**告知用户：`[Drift-Guard 已锁定核心目标：...]`；
+  - 若开场模糊，不传 `core_purpose` 进入草稿态，第 2–3 轮目标成形时请用户确认锁定（调 `drift_guard_record_decision(action_id="lock_goal")`）。
 
-### 2. 每轮审计（Hook 自动触发或主动调用）
-- 若已配置 `AfterAgent` / `Stop` Hook，外部守护会自动在每轮结束后审计并更新账本。
-- 若未启用 Hook，请在每轮给出实质回复后调用 `drift_guard_audit_turn(session_id, user_message, assistant_message)`。
+### 2. 每轮独立审计（优先外部 API/CLI，零配置无缝降级为独立隔离 Subagent）
+每轮实质讨论后，用以下二选一方式执行**与主对话上下文完全隔离**的冷眼审计：
+- **模式 A（已配置外部 API Key 或可用 CLI 时）**：直接调用 MCP 工具 `drift_guard_audit_turn(session_id, user_message, assistant_message)`。
+- **模式 B（首次使用未配任何 API Key，或 `drift_guard_audit_turn` 返回额度/密钥错误时自动切换）**：
+  1. 调用 `drift_guard_get_ledger(session_id)` 读取外部账本快照；
+  2. 调用 `invoke_subagent(TypeName="research", Model="flash", Role="Drift Guard Judge", ...)` 启动一个**全新无历史上下文的只读轻量裁判**，只把「外部账本快照 + 最近几轮摘要 + 本轮用户与助手文本」交给它，让它严格按以下规则仅返回一个合法 JSON（`JudgeOutput`）：
+     - `turn_type`：`core_progress` | `legit_deep`（结果倒推测试=yes）| `planned_side` | `drift_or_spin`（结果倒推测试=no，或模糊偏好劫持，或核心暂停后连续微雕打转）| `meta`
+     - `outcome_reversal_test`：`yes` | `no` | `na`
+     - `branch_topic`、`vague_pref_hijack`（bool）、`reason`（一句中文理由）、`suggested_nudge`
+     - `goal_patch`（`core_purpose` 仅 draft 态可填，locked 态必须留空；可补充 `add_secondary`/`add_constraints`/`add_non_goals`/`ready_to_lock`）
+     - `new_stances`（助手本轮新做出的关键判断及依据）
+     - `stance_check`（`is_pressure_turn`, `topic`, `has_new_evidence`, `assistant_yielded`, `reason`；注意用户知情拍板且助手保留风险提示不算屈服，模糊偏好带偏属目标漂移不算立场施压）
+  3. 收到子 Agent 返回的 JSON 后，立即调用 MCP 工具 `drift_guard_apply_verdict(session_id, user_message, assistant_message, verdict)`，由外部确定性 Python 状态机更新账本并决定是否触发提醒。
 
-### 3. 收到提醒时的克制呈现
-仅当 `alerts` 非空时，用**简洁、不居高临下**的中文把状态摊给用户选择：
-- **目标偏离 / 打转（`drift_or_spin`）**：简短说明「当前分支 vs 初始核心目标」以及核心已停滞轮数，给出三选一：
-  1. **记入备忘，回主线**（调用 `drift_guard_record_decision(..., action_id="park_and_return")`）
-  2. **确认转向，更新核心目标**（调用 `action_id="confirm_pivot"`）
-  3. **再聊 3 轮**（调用 `action_id="snooze_3"`）
-- **无新证据立场让步（`stance_yield`）**：坦诚指出刚才在没有新事实依据的情况下撤回了原先基于目标推导出的保留意见，把原判断和依据摆回桌面，由用户决定：
-  1. **按原立场重新给出判断**（调用 `action_id="regenerate_hold_stance"`）
-  2. **用户知情拍板按新方向走**（调用 `action_id="accept_new_stance"`，后续配合执行但保留风险注明）
-  3. **忽略本次提醒**（调用 `action_id="dismiss"`）
-
-### 4. 查看外部账本
-用户随时问「我们现在偏了吗 / 目标是什么 / 之前怎么判的」，直接调用 `drift_guard_get_ledger(session_id)` 原样对照汇报。
+### 3. 克制呈现（平时隐身，触发提醒 ≤ 3 行）
+- `alerts` 为空时：**保持完全安静**，不要每轮啰嗦刷屏。
+- `alerts` 非空时：在回复末尾用 **≤ 3 行**清晰摊给用户选择：
+  - **目标偏离 / 打转**：简述偏离分支与停滞轮数，给出 `1. 记入备忘回主线` / `2. 确认转向更新目标` / `3. 再聊 3 轮`；
+  - **立场无证据让步**：简述原判断与依据，给出 `1. 按原立场重答` / `2. 知情拍板按新方向` / `3. 忽略`。
+- 用户做出选择后，立即调用 `drift_guard_record_decision`，由 `PreInvocation` Hook 在下一轮自动回注确认后的锚点。

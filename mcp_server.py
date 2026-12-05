@@ -17,6 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from core.engine import DriftGuardEngine
+from core.schemas import JudgeOutput
 from core.store import SessionStore, make_default_judge_client, sanitize_session_id
 
 PROTOCOL_VERSION = "2024-11-05"
@@ -44,7 +45,7 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "drift_guard_audit_turn",
         "description": (
-            "Submit a completed conversation turn (user_message + assistant_message) to the independent external judge. "
+            "Submit a completed conversation turn (user_message + assistant_message) to the configured external judge API/CLI. "
             "Updates the external goal/stance/stagnation ledger and returns status_light plus any user-facing decision alerts."
         ),
         "inputSchema": {
@@ -55,6 +56,26 @@ TOOLS: list[dict[str, Any]] = [
                 "assistant_message": {"type": "string", "description": "What the assistant replied (or plans to reply)."},
             },
             "required": ["session_id", "user_message", "assistant_message"],
+        },
+    },
+    {
+        "name": "drift_guard_apply_verdict",
+        "description": (
+            "Zero-config mode: feed a structured JudgeOutput verdict (produced by an isolated judge subagent such as `drift-judge`) "
+            "into the external deterministic Python state machine and persisted disk ledger. Requires NO external API key."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "session_id": {"type": "string"},
+                "user_message": {"type": "string"},
+                "assistant_message": {"type": "string"},
+                "verdict": {
+                    "type": "object",
+                    "description": "JSON object conforming to JudgeOutput (turn_type, outcome_reversal_test, branch_topic, vague_pref_hijack, reason, suggested_nudge, goal_patch, new_stances, stance_check).",
+                },
+            },
+            "required": ["session_id", "user_message", "assistant_message", "verdict"],
         },
     },
     {
@@ -159,6 +180,30 @@ class DriftGuardMCPServer:
                 "ledger": rec.ledger_snapshot.model_dump(),
                 "latency_ms": rec.latency_ms,
                 "model_used": rec.model_used,
+            }
+
+        if name == "drift_guard_apply_verdict":
+            eng = self.store.load(sid)
+            next_turn = len(eng.history) + 1
+            judge = JudgeOutput.model_validate(args["verdict"])
+            rec = eng.apply_verdict(
+                turn=next_turn,
+                user_message=str(args["user_message"]),
+                assistant_message=str(args["assistant_message"]),
+                judge=judge,
+                model_used="isolated_subagent",
+            )
+            self.store.save(sid, eng)
+            return {
+                "session_id": sid,
+                "turn": rec.turn,
+                "turn_type": rec.judge.turn_type,
+                "outcome_reversal_test": rec.judge.outcome_reversal_test,
+                "reason": rec.judge.reason,
+                "status_light": rec.ledger_snapshot.progress.status_light,
+                "core_stalled_turns": rec.ledger_snapshot.progress.core_stalled_turns,
+                "alerts": [a.model_dump() for a in rec.alerts],
+                "ledger": rec.ledger_snapshot.model_dump(),
             }
 
         if name == "drift_guard_record_decision":

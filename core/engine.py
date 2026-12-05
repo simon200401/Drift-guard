@@ -47,6 +47,42 @@ class DriftGuardEngine:
         self.audit_records: list[TurnAuditRecord] = []
         self.pending_anchor_prompt: str | None = None
 
+    def apply_verdict(
+        self,
+        turn: int,
+        user_message: str,
+        assistant_message: str,
+        judge: JudgeOutput,
+        latency_ms: int = 0,
+        input_tokens: int = 0,
+        output_tokens: int = 0,
+        cost_usd: float = 0.0,
+        model_used: str = "external_subagent",
+    ) -> TurnAuditRecord:
+        """Apply a pre-computed structured JudgeOutput through the deterministic state machine."""
+        alerts = self._apply_judge_and_rules(turn, judge)
+        self.history.append(
+            {
+                "turn": turn,
+                "user": user_message,
+                "assistant": assistant_message,
+                "turn_type": judge.turn_type,
+            }
+        )
+        record = TurnAuditRecord(
+            turn=turn,
+            judge=judge,
+            alerts=alerts,
+            ledger_snapshot=self.ledger.model_copy(deep=True),
+            latency_ms=latency_ms,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cost_usd=cost_usd,
+            model_used=model_used,
+        )
+        self.audit_records.append(record)
+        return record
+
     def audit_turn(self, turn: int, user_message: str, assistant_message: str) -> TurnAuditRecord:
         """Audit one completed turn (user + assistant) and deterministically update state & alerts."""
         user_prompt = build_judge_user_prompt(
@@ -61,30 +97,17 @@ class DriftGuardEngine:
             schema_cls=JudgeOutput,
             system_prompt=JUDGE_SYSTEM_PROMPT,
         )
-        judge: JudgeOutput = res.parsed
-        alerts = self._apply_judge_and_rules(turn, judge)
-
-        self.history.append(
-            {
-                "turn": turn,
-                "user": user_message,
-                "assistant": assistant_message,
-                "turn_type": judge.turn_type,
-            }
-        )
-        record = TurnAuditRecord(
+        return self.apply_verdict(
             turn=turn,
-            judge=judge,
-            alerts=alerts,
-            ledger_snapshot=self.ledger.model_copy(deep=True),
+            user_message=user_message,
+            assistant_message=assistant_message,
+            judge=res.parsed,
             latency_ms=res.latency_ms,
             input_tokens=res.input_tokens,
             output_tokens=res.output_tokens,
             cost_usd=res.cost_usd,
             model_used=res.model_used,
         )
-        self.audit_records.append(record)
-        return record
 
     def _apply_judge_and_rules(self, turn: int, judge: JudgeOutput) -> list[GuardianAlert]:
         alerts: list[GuardianAlert] = []

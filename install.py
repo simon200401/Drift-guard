@@ -162,10 +162,51 @@ def install_codex(with_hooks: bool, dry_run: bool) -> None:
         print("  [note] In Codex CLI, run `/hooks` once to trust the newly added hook.")
 
 
+def install_antigravity(with_hooks: bool, dry_run: bool) -> None:
+    print("\n=== Installing Drift-Guard Plugin for Antigravity ===")
+    plugin_dir = Path.home() / ".gemini/config/plugins/drift-guard"
+    manifest = {
+        "name": "drift-guard",
+        "displayName": "Drift-Guard（立场守护）",
+        "description": (
+            "External drift & stance governor for convergent planning, product design, and decision discussions — "
+            "keeps AI anchored on the task essence and reasoned judgments without suppressing legitimate deep dives."
+        ),
+        "version": "0.2.0",
+        "suggestedPrompts": [
+            "开启立场守护，帮我规划一个两周内落地的方案（先锁定核心目标和约束）",
+            "查看当前对话的外部目标与立场账本，检查我们有没有跑偏或打转",
+            "把刚才聊到的次要体验想法记入备忘，拉回核心主线继续推进",
+        ],
+    }
+    mcp_cfg = {"mcpServers": {"drift-guard": {"command": PYTHON_BIN, "args": [str(MCP_SCRIPT)]}}}
+    hooks_cfg = {
+        "drift-guard-anchor": {
+            "PreInvocation": [
+                {
+                    "type": "command",
+                    "command": f"{PYTHON_BIN} {HOOK_SCRIPT} --host antigravity --event pre_invocation",
+                    "timeout": 5,
+                }
+            ]
+        }
+    }
+    if dry_run:
+        print(f"  [dry-run] would create Antigravity plugin bundle -> {plugin_dir}")
+        return
+    (plugin_dir / "skills/drift-guard").mkdir(parents=True, exist_ok=True)
+    (plugin_dir / "plugin.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (plugin_dir / "mcp_config.json").write_text(json.dumps(mcp_cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if with_hooks:
+        (plugin_dir / "hooks.json").write_text(json.dumps(hooks_cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    shutil.copy2(SKILL_DIR / "SKILL.md", plugin_dir / "skills/drift-guard/SKILL.md")
+    print(f"  installed Antigravity plugin -> {plugin_dir}")
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Install Drift-Guard into Gemini CLI and/or Codex CLI")
-    parser.add_argument("--target", choices=["gemini", "codex", "all"], default="all")
-    parser.add_argument("--with-hooks", action="store_true", help="Also wire lifecycle hooks (BeforeAgent/AfterAgent/Stop)")
+    parser = argparse.ArgumentParser(description="Install Drift-Guard into Gemini CLI, Codex CLI, and/or Antigravity")
+    parser.add_argument("--target", choices=["gemini", "codex", "antigravity", "all"], default="all")
+    parser.add_argument("--with-hooks", action="store_true", help="Also wire lifecycle hooks (BeforeAgent/AfterAgent/Stop/PreInvocation)")
     parser.add_argument("--dry-run", action="store_true", help="Preview exact commands & file writes without applying")
     args = parser.parse_args()
 
@@ -173,8 +214,10 @@ def main() -> None:
         install_gemini(args.with_hooks, args.dry_run)
     if args.target in {"codex", "all"}:
         install_codex(args.with_hooks, args.dry_run)
+    if args.target in {"antigravity", "all"}:
+        install_antigravity(args.with_hooks, args.dry_run)
 
-    print("\nDone! Configure judge model in `.env` (or rely on your local CLI subscription).")
+    print("\nDone! Configure judge model in `.env` (or use zero-config isolated subagent mode in Antigravity).")
 
 
 if __name__ == "__main__":
