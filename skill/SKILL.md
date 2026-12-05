@@ -29,17 +29,17 @@ description: >
     - `"subagent_recommended"`：未配置外部 HTTP API Key → **直接走下方「模式 B（隔离 `flash` 子 Agent）」**，不要先试探必败或限流的外部 CLI 浪费首轮等待时间。
   - 若用户第一句已给出清晰方向，不要抛 4 题问卷审讯——直接草拟 1 句核心目标并进入实质讨论；当用户确认或细化方向时，调 `drift_guard_record_decision(action_id="lock_goal", new_core_purpose=...)` 锁定（支持同步更新核心目标、约束与不做的事），在回复末尾附 1 行轻确认即可。
 
-### 2. 回复优先、异步审计（不拖慢首字响应！）
-为了保持流畅回复速度，**绝对不要让用户干等裁判跑完才看到主回复**：
-- **模式 A（`external_api`）**：若走高速外部 HTTP API（通常 1–2 秒），可在回复后调用 `drift_guard_audit_turn`，有 `alerts` 时补发 1 条极短提醒。
-- **模式 B（Antigravity 默认零配置模式：`subagent_recommended`）**：
-  1. **立刻给出你的完整主回复**，并在同一轮顺手异步拉起一个隔离的只读轻量裁判：`invoke_subagent(TypeName="research", Model="flash", Role="Drift Guard Judge", Prompt=...)`，仅传入「当前外部账本（若刚读过或刚更新）+ 最近几轮摘要 + 本轮用户与你的回复正文」，要求它仅返回 `JudgeOutput` JSON（`turn_type`, `outcome_reversal_test`, `branch_topic`, `vague_pref_hijack`, `reason`, `suggested_nudge`, `goal_patch`, `new_stances`, `stance_check`）。
-  2. **不要在等待子 Agent 时输出「正在后台同步」等废话占位文本**，直接把主回复发给用户并结束本轮。
-  3. 几秒后子 Agent 回调唤醒你时，立刻调用 `drift_guard_apply_verdict(session_id, user_message, assistant_message, verdict)` 落盘并读取返回的 `alerts`，按下面**严格的气泡频率纪律**收尾：
-     - **`alerts` 为空（绿灯正常推进，或仅偏离第 1 轮）**：**不要输出任何文字**（直接空内容结束本轮，保持完全静默，绝不发「账本已更新」废话气泡）。
-     - **`alerts` 含 `drift_yellow_hint`（首次停滞达 2 轮的轻存在感提示）**：只输出 **1 行**极短轻提示，例如：
-       `> 🧭 Drift-Guard：已进入支线「{branch_topic}」（主线停滞 2 轮），继续聊可随时回主线。`
-     - **`alerts` 含 `drift_or_spin`（红灯 / 交替漂移 / 确认是否切换主线）或 `stance_yield`（立场无证据让步）**：输出 **≤ 3 行**清晰决策卡片把选择权交给用户。
+### 2. 回复优先、Stop Hook 强制后置审计（秒回 + 100% 不漏审）
+- **正常回复用户时**：**专心快速把主回复发给用户**，不要在回复前干等裁判，也不要试图在同一轮里边写长回复边强行塞 `invoke_subagent`。
+- **主回复送达后，由 `Stop` Hook 自动接管**：
+  - 若已配置外部 HTTP API Key（`external_api`）：`Stop` Hook 会在后台脱离进程自动完成审计并更新账本，你无需额外操作。
+  - 若处于零配置模式（`subagent_recommended`）：`Stop` Hook 会自动唤醒你并注入 `[Drift-Guard Stop Hook]` 指令。收到该指令时，**切勿重复刚才的正文**，只需专注完成三步：
+    1. 若手头缺少最新账本先调 `drift_guard_get_ledger(session_id)`；
+    2. 调用 `invoke_subagent(TypeName="research", Model="flash", Role="Drift Guard Judge", Prompt=...)`，仅传入「外部账本 + 最近几轮摘要 + 本轮用户与助手文本」，要求它仅返回 `JudgeOutput` JSON（`turn_type`, `outcome_reversal_test`, `branch_topic`, `vague_pref_hijack`, `reason`, `suggested_nudge`, `goal_patch`, `new_stances`, `stance_check`）；
+    3. 收到 JSON 后立刻调用 `drift_guard_apply_verdict(session_id, user_message, assistant_message, verdict)` 落盘，并按返回的 `alerts` 严格执行气泡频率纪律：
+       - **`alerts` 为空（绿灯或停滞第 1 轮）**：**不要输出任何文字**（直接空内容静默结束，绝不发「账本已更新」废话气泡）。
+       - **`alerts` 含 `drift_yellow_hint`（首次停滞达 2 轮）**：只输出 **1 行**极短轻提示，例如：`> 🧭 Drift-Guard：已进入支线「{branch_topic}」（主线停滞 2 轮），继续聊可随时回主线。`
+       - **`alerts` 含 `drift_or_spin`（红灯 / 交替漂移 / 确认是否切换主线）或 `stance_yield`（立场无证据让步）**：输出 **≤ 3 行**清晰决策提醒把选择权交给用户。
 
 ### 3. 自然交互收口
 - 用户可用数字（`1 / 2 / 3`）或自然语言（「切吧 / 先做留学规划 / 回主线 / 再聊两句」）表态；收到表态后立刻调用 `drift_guard_record_decision` 更新账本与 `change_log`，`PreInvocation` Hook 会在同一轮或下一轮自动回注确认后的锚点。

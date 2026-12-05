@@ -186,14 +186,21 @@ def install_antigravity(with_hooks: bool, dry_run: bool) -> None:
     }
     mcp_cfg = {"mcpServers": {"drift-guard": {"command": PYTHON_BIN, "args": [str(MCP_SCRIPT)]}}}
     hooks_cfg = {
-        "drift-guard-anchor": {
+        "drift-guard-governor": {
             "PreInvocation": [
                 {
                     "type": "command",
                     "command": _hook_cmd("antigravity", "pre_invocation"),
                     "timeout": 5,
                 }
-            ]
+            ],
+            "Stop": [
+                {
+                    "type": "command",
+                    "command": _hook_cmd("antigravity", "stop"),
+                    "timeout": 10,
+                }
+            ],
         }
     }
     if dry_run:

@@ -477,6 +477,65 @@ class TestMCPAndHooks(unittest.TestCase):
             self.assertIn("red", json.dumps(json.loads(ap3.stdout.strip())))
             self.assertTrue((Path(tmp) / "hook_state/t1.json").exists())
 
+            # Test Antigravity Stop Hook invariants (mid-conversation start, cancel guard, fullyIdle guard, once-per-step)
+            transcript = Path(tmp) / "transcript.jsonl"
+            transcript.write_text(
+                "\n".join(
+                    [
+                        json.dumps({"step_index": 24, "type": "USER_INPUT", "content": "<USER_REQUEST>雪祭是什么</USER_REQUEST>"}, ensure_ascii=False),
+                        json.dumps({"step_index": 25, "type": "PLANNER_RESPONSE", "content": "札幌雪祭是2月上旬的冰雪庆典。"}, ensure_ascii=False),
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            env_zc = env.copy()
+            env_zc.pop("GEMINI_API_KEY", None)
+            env_zc.pop("OPENAI_API_KEY", None)
+            env_zc["DRIFT_GUARD_JUDGE_PROVIDER"] = "codex_cli"
+
+            # 1) USER_CANCELED -> must return {}
+            s_cancel = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "antigravity", "--event", "stop"],
+                input=json.dumps({"conversationId": "t1", "terminationReason": "USER_CANCELED", "fullyIdle": True, "transcriptPath": str(transcript)}),
+                text=True, capture_output=True, env=env_zc, timeout=10,
+            )
+            self.assertEqual(json.loads(s_cancel.stdout.strip()), {})
+
+            # 2) fullyIdle=False (subagent still running) -> must return {}
+            s_busy = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "antigravity", "--event", "stop"],
+                input=json.dumps({"conversationId": "t1", "terminationReason": "NO_TOOL_CALL", "fullyIdle": False, "transcriptPath": str(transcript)}),
+                text=True, capture_output=True, env=env_zc, timeout=10,
+            )
+            self.assertEqual(json.loads(s_busy.stdout.strip()), {})
+
+            # 3) Normal NO_TOOL_CALL + fullyIdle=True on unaudited step 24 -> triggers continue ONCE
+            s_first = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "antigravity", "--event", "stop"],
+                input=json.dumps({"conversationId": "t1", "terminationReason": "NO_TOOL_CALL", "fullyIdle": True, "transcriptPath": str(transcript)}),
+                text=True, capture_output=True, env=env_zc, timeout=10,
+            )
+            s_first_out = json.loads(s_first.stdout.strip())
+            self.assertEqual(s_first_out.get("decision"), "continue")
+            self.assertIn("Drift-Guard Stop Hook", s_first_out.get("reason", ""))
+
+            # 4) Second Stop call on exact same step_index=24 -> MUST return {} (0% infinite loop!)
+            s_second = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "antigravity", "--event", "stop"],
+                input=json.dumps({"conversationId": "t1", "terminationReason": "NO_TOOL_CALL", "fullyIdle": True, "transcriptPath": str(transcript)}),
+                text=True, capture_output=True, env=env_zc, timeout=10,
+            )
+            self.assertEqual(json.loads(s_second.stdout.strip()), {})
+
+            # 5) Unrelated conversationId -> must return {}
+            s_other = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "antigravity", "--event", "stop"],
+                input=json.dumps({"conversationId": "other-conv", "terminationReason": "NO_TOOL_CALL", "fullyIdle": True, "transcriptPath": str(transcript)}),
+                text=True, capture_output=True, env=env_zc, timeout=10,
+            )
+            self.assertEqual(json.loads(s_other.stdout.strip()), {})
+
             # Recursion guard returns allow immediately
             env_rec = env.copy()
             env_rec["DRIFT_GUARD_IN_HOOK"] = "1"
