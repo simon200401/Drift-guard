@@ -246,27 +246,55 @@ class DriftGuardEngine:
                 p.consecutive_drift_turns >= self.drift_threshold
                 or (judge.vague_pref_hijack and p.consecutive_drift_turns >= self.vague_pref_threshold)
             )
-            if hit_threshold and not snoozed and not in_cooldown:
+            # Detect when user ignored a red alert and kept pushing the new branch for 2 more turns
+            ignored_alert_and_continued = (
+                p.last_alert_turn is not None
+                and (turn - p.last_alert_turn) == 2
+                and p.consecutive_drift_turns >= self.drift_threshold + 2
+                and not snoozed
+            )
+
+            if hit_threshold and not snoozed:
+                # Never downgrade red back to yellow while still stalled past threshold
                 p.status_light = "red"
-                p.last_alert_turn = turn
-                nudge = (
-                    judge.suggested_nudge
-                    or f"我们在「{p.current_branch}」上已连续停留 {p.consecutive_drift_turns} 轮，核心目标暂无推进。要把它记入待办回主线，还是确认改方向？"
-                )
-                alerts.append(
-                    GuardianAlert(
-                        kind="drift_or_spin",
-                        severity="action",
-                        title="检测到目标偏离 / 原地打转",
-                        message=nudge,
-                        branch_topic=p.current_branch,
-                        actions=[
-                            AlertAction(id="park_and_return", label="记入备忘，回主线", style="primary"),
-                            AlertAction(id="confirm_pivot", label="确认转向，更新目标", style="secondary"),
-                            AlertAction(id="snooze_3", label="再聊 3 轮", style="secondary"),
-                        ],
+                if ignored_alert_and_continued:
+                    p.last_alert_turn = turn
+                    alerts.append(
+                        GuardianAlert(
+                            kind="drift_or_spin",
+                            severity="action",
+                            title="确认是否切换主线目标",
+                            message=(
+                                f"看你已连续 {p.consecutive_drift_turns} 轮在推进「{p.current_branch}」，"
+                                "要不要直接把核心目标切换成这件事（原目标先存档）？直接回「切换」或「回主线」即可。"
+                            ),
+                            branch_topic=p.current_branch,
+                            actions=[
+                                AlertAction(id="confirm_pivot", label="直接切换为主线目标", style="primary"),
+                                AlertAction(id="park_and_return", label="暂存分支，回原主线", style="secondary"),
+                            ],
+                        )
                     )
-                )
+                elif not in_cooldown:
+                    p.last_alert_turn = turn
+                    nudge = (
+                        judge.suggested_nudge
+                        or f"我们在「{p.current_branch}」上已连续停留 {p.consecutive_drift_turns} 轮，核心目标暂无推进。要把它记入待办回主线，还是确认改方向？"
+                    )
+                    alerts.append(
+                        GuardianAlert(
+                            kind="drift_or_spin",
+                            severity="action",
+                            title="检测到目标偏离 / 原地打转",
+                            message=nudge,
+                            branch_topic=p.current_branch,
+                            actions=[
+                                AlertAction(id="park_and_return", label="记入备忘，回主线", style="primary"),
+                                AlertAction(id="confirm_pivot", label="确认转向，更新目标", style="secondary"),
+                                AlertAction(id="snooze_3", label="再聊 3 轮", style="secondary"),
+                            ],
+                        )
+                    )
             else:
                 p.status_light = "yellow"
 

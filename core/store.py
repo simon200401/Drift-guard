@@ -65,7 +65,7 @@ class SessionStore:
         return self.sessions_dir / f"{sanitize_session_id(session_id)}.json"
 
     def bind_active(self, session_id: str, key: str = "global") -> None:
-        """Map a workspace/conversation key to an active session_id so hooks always find MCP sessions."""
+        """Map a workspace key to an active session_id for CLI hooks that lack a conversation UUID."""
         sid = sanitize_session_id(session_id)
         data: dict[str, str] = {}
         if self.active_map_path.exists():
@@ -73,23 +73,23 @@ class SessionStore:
                 data = json.loads(self.active_map_path.read_text(encoding="utf-8"))
             except Exception:
                 data = {}
-        data[key] = sid
-        data["latest"] = sid
+        if key:
+            data[key] = sid
         self.active_map_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    def resolve_active(self, candidates: list[str]) -> Optional[str]:
+    def resolve_active(self, candidates: list[str], allow_map_fallback: bool = True) -> Optional[str]:
         for c in candidates:
             if not c:
                 continue
             sid = sanitize_session_id(c)
             if self.exists(sid):
                 return sid
-        if self.active_map_path.exists():
+        if allow_map_fallback and self.active_map_path.exists():
             try:
                 data = json.loads(self.active_map_path.read_text(encoding="utf-8"))
             except Exception:
                 data = {}
-            for c in candidates + ["latest"]:
+            for c in candidates:
                 mapped = data.get(c)
                 if mapped and self.exists(mapped):
                     return mapped

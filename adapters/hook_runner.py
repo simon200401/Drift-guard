@@ -32,7 +32,13 @@ def _read_stdin_json() -> dict[str, Any]:
         return {}
 
 
-def _resolve_session_id(payload: dict[str, Any], store: SessionStore) -> Optional[str]:
+def _resolve_session_id(payload: dict[str, Any], store: SessionStore, strict_conversation_only: bool = False) -> Optional[str]:
+    if strict_conversation_only:
+        conv_id = payload.get("conversationId")
+        if not conv_id:
+            return None
+        return store.resolve_active([str(conv_id)], allow_map_fallback=False)
+
     candidates: list[str] = []
     for key in ("conversationId", "session_id", "sessionId", "thread_id", "conversation_id"):
         val = payload.get(key)
@@ -45,7 +51,7 @@ def _resolve_session_id(payload: dict[str, Any], store: SessionStore) -> Optiona
     for wp in payload.get("workspacePaths") or []:
         candidates.append(str(wp))
         candidates.append(Path(str(wp)).name)
-    return store.resolve_active(candidates)
+    return store.resolve_active(candidates, allow_map_fallback=True)
 
 
 def _extract_last_turn_from_transcript(transcript_path: str) -> tuple[str, str]:
@@ -133,8 +139,8 @@ def handle_before_agent(payload: dict[str, Any], store: SessionStore) -> dict[st
 
 
 def handle_antigravity_pre_invocation(payload: dict[str, Any], store: SessionStore) -> dict[str, Any]:
-    """Fast (<50ms) Antigravity PreInvocation hook: injects confirmed anchor or yellow/red status warning."""
-    sid = _resolve_session_id(payload, store)
+    """Fast (<50ms) Antigravity PreInvocation hook: strictly scoped to this conversationId (no cross-window bleed)."""
+    sid = _resolve_session_id(payload, store, strict_conversation_only=True)
     if not sid:
         return {}
 

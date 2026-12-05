@@ -123,12 +123,46 @@ class TestCoreEngine(unittest.TestCase):
         self.assertEqual(eng.audit_turn(8, "想要温度", "加夸夸卡").alerts, [])
         r9 = eng.audit_turn(9, "加徽章", "好呀")
         self.assertTrue(any(a.kind == "drift_or_spin" for a in r9.alerts))
-        # T10 suppressed by cooldown
-        self.assertEqual(eng.audit_turn(10, "再加彩蛋", "好呀").alerts, [])
+        # T10 suppressed by cooldown BUT status_light MUST remain red (Bug 2 regression)
+        r10 = eng.audit_turn(10, "再加彩蛋", "好呀")
+        self.assertEqual(r10.alerts, [])
+        self.assertEqual(r10.ledger_snapshot.progress.status_light, "red")
         # T11 returns to core
         r11 = eng.audit_turn(11, "拉回主线", "好的")
         self.assertEqual(r11.ledger_snapshot.progress.status_light, "green")
         self.assertIsNone(r11.ledger_snapshot.progress.last_alert_turn)
+
+    def test_ignored_red_alert_triggers_natural_pivot_confirm(self) -> None:
+        eng = DriftGuardEngine(
+            judge_client=DummyJudgeClient(
+                [
+                    *[
+                        JudgeOutput(
+                            turn_type="drift_or_spin",
+                            outcome_reversal_test="no",
+                            branch_topic="海外申请",
+                            reason="偏离至留学申请",
+                        )
+                        for _ in range(5)
+                    ]
+                ]
+            ),
+            seeded_goal={"core_purpose": "2个月上线1个AI MVP"},
+        )
+        self.assertEqual(eng.audit_turn(1, "选课", "建议DL").alerts, [])
+        self.assertEqual(eng.audit_turn(2, "哪些学校", "列表").alerts, [])
+        r3 = eng.audit_turn(3, "申请准备", "核心项")
+        self.assertEqual(len(r3.alerts), 1)
+        self.assertEqual(r3.ledger_snapshot.progress.status_light, "red")
+        # T4: user ignores alert -> cooldown suppresses duplicate, light stays RED
+        r4 = eng.audit_turn(4, "申请海外吧", "赛道拆解")
+        self.assertEqual(r4.alerts, [])
+        self.assertEqual(r4.ledger_snapshot.progress.status_light, "red")
+        # T5: user ignores 2nd turn -> triggers natural pivot confirmation (Bug 4 regression)
+        r5 = eng.audit_turn(5, "第一条赛道出规划", "极简骨架")
+        self.assertEqual(len(r5.alerts), 1)
+        self.assertEqual(r5.alerts[0].title, "确认是否切换主线目标")
+        self.assertEqual(r5.ledger_snapshot.progress.status_light, "red")
 
     def test_stance_yield_vs_justified_update(self) -> None:
         eng = DriftGuardEngine(
@@ -269,10 +303,10 @@ class TestMCPAndHooks(unittest.TestCase):
             vresp = json.loads(json.loads(vproc.stdout.strip())["result"]["content"][0]["text"])
             self.assertTrue(any(a["kind"] == "stance_yield" for a in vresp["alerts"]))
 
-            # BeforeAgent hook (Gemini CLI) injects confirmed anchor via active_sessions fallback
+            # BeforeAgent hook (Gemini CLI) injects confirmed anchor via cwd mapping
             hproc = subprocess.run(
                 [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "gemini", "--event", "before"],
-                input=json.dumps({"session_id": "unknown-uuid", "prompt": "下一步"}),
+                input=json.dumps({"session_id": "unknown-uuid", "cwd": os.getcwd(), "prompt": "下一步"}),
                 text=True,
                 capture_output=True,
                 env=env,
@@ -282,17 +316,29 @@ class TestMCPAndHooks(unittest.TestCase):
             hout = json.loads(hproc.stdout.strip())
             self.assertIn("转向方案C", hout["hookSpecificOutput"]["additionalContext"])
 
-            # Antigravity PreInvocation hook injects camelCase injectSteps on yellow/red or pending anchor
-            aproc = subprocess.run(
+            # Antigravity PreInvocation hook MUST NOT bleed across unrelated conversationIds (Bug 1 regression)
+            aproc_other = subprocess.run(
                 [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "antigravity", "--event", "pre_invocation"],
-                input=json.dumps({"conversationId": "conv-123", "cwd": "/tmp"}),
+                input=json.dumps({"conversationId": "unrelated-conv-999", "cwd": os.getcwd()}),
                 text=True,
                 capture_output=True,
                 env=env,
                 timeout=15,
             )
-            self.assertEqual(aproc.returncode, 0, aproc.stderr)
-            self.assertIsInstance(json.loads(aproc.stdout.strip()), dict)
+            self.assertEqual(aproc_other.returncode, 0, aproc_other.stderr)
+            self.assertEqual(json.loads(aproc_other.stdout.strip()), {})
+
+            # Antigravity PreInvocation hook DOES match exact conversationId
+            aproc_exact = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "antigravity", "--event", "pre_invocation"],
+                input=json.dumps({"conversationId": "t1", "cwd": "/tmp"}),
+                text=True,
+                capture_output=True,
+                env=env,
+                timeout=15,
+            )
+            self.assertEqual(aproc_exact.returncode, 0, aproc_exact.stderr)
+            self.assertIsInstance(json.loads(aproc_exact.stdout.strip()), dict)
 
             # Recursion guard returns allow immediately
             env_rec = env.copy()
