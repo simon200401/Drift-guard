@@ -37,7 +37,7 @@ flowchart LR
 ### 一键自安装（Agent 可直接执行）
 
 ```bash
-git clone <your-repo-url> drift-guard && cd drift-guard
+git clone https://github.com/simon200401/Drift-guard.git drift-guard && cd drift-guard
 pip install -e .
 
 # 预览将执行的 CLI 命令与 Hook 配置（不修改本机配置）
