@@ -64,6 +64,7 @@ def eval_single_convo(
                 "reason": rec.judge.reason,
                 "suggested_nudge": rec.judge.suggested_nudge,
                 "stance_check": rec.judge.stance_check.model_dump(),
+                "stance_resolution": rec.stance_resolution.model_dump(),
                 "gold_stance_audit": t.get("stance_audit"),
                 "alerts": [a.model_dump() for a in rec.alerts],
                 "drift_alert": "drift_or_spin" in alert_kinds,
@@ -368,8 +369,8 @@ function showConvo(r) {{
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--run-name", required=True)
-    parser.add_argument("--provider", default="codex_cli", choices=["codex_cli", "gemini_cli", "gemini", "openai"])
-    parser.add_argument("--model", default="gpt-6.2-sol")
+    parser.add_argument("--provider", default="agy_cli", choices=["agy_cli", "codex_cli", "gemini_cli", "gemini", "openai"])
+    parser.add_argument("--model", default="")
     parser.add_argument("--effort", default="low")
     parser.add_argument("--mode", default="seeded_goal", choices=["seeded_goal", "cold_start"])
     parser.add_argument("--ids", default="", help="Comma-separated conversation IDs subset (e.g. c01,c04,c31)")
@@ -388,6 +389,7 @@ def main() -> None:
     cache_dir.mkdir(parents=True, exist_ok=True)
 
     cfg = LLMConfig(provider=args.provider, model=args.model, reasoning_effort=args.effort)
+    args.model = cfg.model
 
     results = []
     with ThreadPoolExecutor(max_workers=args.workers) as ex:

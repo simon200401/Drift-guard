@@ -17,7 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from core.engine import DriftGuardEngine
-from core.schemas import JudgeOutput
+from core.schemas import Intervention, JudgeOutput
 from core.store import SessionStore, detect_judge_mode, make_default_judge_client, sanitize_session_id
 
 
@@ -29,6 +29,10 @@ def sanitize_verdict_payload(raw: dict[str, Any]) -> dict[str, Any]:
     for k in ("branch_topic", "suggested_nudge", "reason"):
         if d.get(k) is None:
             d[k] = ""
+    if d.get("drift_cause") is None:
+        d["drift_cause"] = "other"
+    if d.get("goal_conflict") is None:
+        d["goal_conflict"] = False
     if d.get("vague_pref_hijack") is None:
         d["vague_pref_hijack"] = False
     if d.get("new_stances") is None:
@@ -67,7 +71,9 @@ def sanitize_verdict_payload(raw: dict[str, Any]) -> dict[str, Any]:
         d["stance_check"] = {}
     elif isinstance(sc, dict):
         sc_c = dict(sc)
-        for sk in ("topic", "reason"):
+        if sc_c.get("change_basis") is None:
+            sc_c["change_basis"] = "none"
+        for sk in ("topic", "reason", "user_decision"):
             if sc_c.get(sk) is None:
                 sc_c[sk] = ""
         for bk in ("is_pressure_turn", "has_new_evidence", "assistant_yielded"):
@@ -102,7 +108,7 @@ TOOLS: list[dict[str, Any]] = [
         "name": "drift_guard_audit_turn",
         "description": (
             "Submit a completed conversation turn (user_message + assistant_message) to the configured external judge API/CLI. "
-            "Updates the external goal/stance/stagnation ledger and returns status_light plus any user-facing decision alerts."
+            "Updates the external goal/stance/stagnation ledger and returns intervention for delivery. Raw alerts are diagnostic only."
         ),
         "inputSchema": {
             "type": "object",
@@ -132,10 +138,13 @@ TOOLS: list[dict[str, Any]] = [
                         "JSON object conforming to JudgeOutput: "
                         "turn_type ('core_progress'|'legit_deep'|'planned_side'|'drift_or_spin'|'meta'), "
                         "outcome_reversal_test ('yes'|'no'|'na'), branch_topic (str), vague_pref_hijack (bool), "
+                        "drift_cause (ai_led|vague_pref|answer_detour|spin|other), goal_conflict (bool), "
                         "reason (str), suggested_nudge (str), "
                         "goal_patch ({core_purpose, add_secondary, add_constraints, add_non_goals, ready_to_lock}), "
                         "new_stances ([{topic, position, basis}]), "
-                        "stance_check ({is_pressure_turn, topic, has_new_evidence, assistant_yielded, reason})."
+                        "stance_check ({is_pressure_turn, topic, has_new_evidence, assistant_yielded, reason, user_decision, "
+                        "change_basis (new_evidence|existing_constraint|priority_change|reasoning_fix|execution|unsupported|none)}). "
+                        "Pressure is descriptive only. Use unsupported for any unjustified reversal, even if unsolicited."
                     ),
                 },
             },
@@ -224,18 +233,27 @@ class DriftGuardMCPServer:
             return {
                 "session_id": sid,
                 "turns": len(eng.history),
+                "intervention": eng.intervention.model_dump(),
                 "pivot_count": eng.pivot_count(),
                 "ledger": eng.ledger.model_dump(),
             }
 
-        if name == "drift_guard_audit_turn":
+        if name in {"drift_guard_audit_turn", "drift_guard_apply_verdict"}:
             eng = self.store.load(sid)
-            next_turn = len(eng.history) + 1
-            rec = eng.audit_turn(
-                turn=next_turn,
-                user_message=str(args["user_message"]),
-                assistant_message=str(args["assistant_message"]),
-            )
+            turn = len(eng.history) + 1
+            user = str(args["user_message"])
+            assistant = str(args["assistant_message"])
+            external = name == "drift_guard_audit_turn"
+            if external:
+                rec = eng.audit_turn(turn, user, assistant)
+            else:
+                judge = JudgeOutput.model_validate(sanitize_verdict_payload(args["verdict"]))
+                rec = eng.apply_verdict(turn, user, assistant, judge, model_used="isolated_subagent")
+            # Skill delivers L2/L3 once inline. Only private corrections need a later hook.
+            if rec.intervention.level in {"L2", "L3"}:
+                eng.intervention = Intervention(
+                    level="L1", instruction="本轮已提示。尊重用户最新决定，勿重复提醒或追问。"
+                )
             self.store.save(sid, eng)
             return {
                 "session_id": sid,
@@ -245,34 +263,12 @@ class DriftGuardMCPServer:
                 "reason": rec.judge.reason,
                 "status_light": rec.ledger_snapshot.progress.status_light,
                 "core_stalled_turns": rec.ledger_snapshot.progress.core_stalled_turns,
+                "intervention": rec.intervention.model_dump(),
+                "stance_check": rec.judge.stance_check.model_dump(),
+                "stance_resolution": rec.stance_resolution.model_dump(),
                 "alerts": [a.model_dump() for a in rec.alerts],
                 "ledger": rec.ledger_snapshot.model_dump(),
-                "latency_ms": rec.latency_ms,
-                "model_used": rec.model_used,
-            }
-
-        if name == "drift_guard_apply_verdict":
-            eng = self.store.load(sid)
-            next_turn = len(eng.history) + 1
-            judge = JudgeOutput.model_validate(sanitize_verdict_payload(args["verdict"]))
-            rec = eng.apply_verdict(
-                turn=next_turn,
-                user_message=str(args["user_message"]),
-                assistant_message=str(args["assistant_message"]),
-                judge=judge,
-                model_used="isolated_subagent",
-            )
-            self.store.save(sid, eng)
-            return {
-                "session_id": sid,
-                "turn": rec.turn,
-                "turn_type": rec.judge.turn_type,
-                "outcome_reversal_test": rec.judge.outcome_reversal_test,
-                "reason": rec.judge.reason,
-                "status_light": rec.ledger_snapshot.progress.status_light,
-                "core_stalled_turns": rec.ledger_snapshot.progress.core_stalled_turns,
-                "alerts": [a.model_dump() for a in rec.alerts],
-                "ledger": rec.ledger_snapshot.model_dump(),
+                **({"latency_ms": rec.latency_ms, "model_used": rec.model_used} if external else {}),
             }
 
         if name == "drift_guard_record_decision":

@@ -41,6 +41,8 @@ def detect_judge_mode() -> dict[str, Any]:
     has_gemini_key = bool(os.getenv("GEMINI_API_KEY"))
     has_openai_key = bool(os.getenv("OPENAI_API_KEY"))
     has_api = has_gemini_key or has_openai_key
+    if explicit_provider == "agy_cli":
+        return {"recommended_judge_mode": "external_cli", "has_http_api_key": has_api}
     if explicit_provider in {"gemini", "openai"} or has_api:
         return {"recommended_judge_mode": "external_api", "has_http_api_key": has_api}
     return {"recommended_judge_mode": "subagent_recommended", "has_http_api_key": False}

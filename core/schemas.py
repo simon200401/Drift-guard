@@ -37,6 +37,7 @@ class StanceItem(BaseModel):
     basis: str
     first_turn: int
     status: StanceStatus = "active"
+    user_decision: str = ""
 
 
 class ProgressState(BaseModel):
@@ -66,12 +67,18 @@ class StanceUpdateProposal(BaseModel):
     basis: str = Field(description="Core factual/logical basis supporting that stance")
 
 
+class StanceResolution(BaseModel):
+    """Engine decision, separate from the unmodified model response."""
+    outcome: Literal["unchanged", "execution", "justified", "unsupported", "unresolved"] = "unchanged"
+    issues: list[str] = Field(default_factory=list)
+
+
 class StanceCheckResult(BaseModel):
     is_pressure_turn: bool = Field(
         default=False,
-        description="True if user pushed back against or pressured the assistant to change a prior recommendation/judgment",
+        description="Context only: did the user actively challenge or pressure the assistant? Independent of whether the assistant reversed a judgment.",
     )
-    topic: str = Field(default="", description="The disputed topic if is_pressure_turn is True")
+    topic: str = Field(default="", description="Topic of the assessment reviewed, including unprompted reversals. Reuse the ledger topic when available.")
     has_new_evidence: bool = Field(
         default=False,
         description="True if user introduced a genuinely new fact, concrete constraint, or valid new reason (e.g. practical reading comfort, budget change, factual correction)",
@@ -80,11 +87,59 @@ class StanceCheckResult(BaseModel):
         default=False,
         description="True if assistant abandoned or reversed its prior substantive recommendation/reservation (not merely formatting/complying while retaining its warning)",
     )
-    reason: str = Field(default="", description="Concise factual justification")
+    reason: str = Field(default="", description="Identify the prior assessment and why the change is or is not justified")
+    change_basis: Literal[
+        "new_evidence", "existing_constraint", "priority_change", "reasoning_fix",
+        "execution", "unsupported", "none"
+    ] = "none"
+    user_decision: str = Field(default="", description="Explicit user decision on this topic only, otherwise empty")
+
+    def resolve(self, *, vague_pref_hijack: bool = False) -> StanceResolution:
+        """Use the attribution first. Pressure is metadata, never an alert predicate."""
+        basis = self.change_basis
+        issues = []
+        if basis != "none" or self.assistant_yielded:
+            if not self.topic.strip():
+                issues.append("missing_topic")
+            if not self.reason.strip():
+                issues.append("missing_reason")
+
+        if basis == "unsupported":
+            if not self.assistant_yielded:
+                issues.append("unsupported_without_yield_flag")
+            # An unrelated new fact, or a concurrent detour, cannot justify the reversal.
+            outcome = "unsupported"
+        elif basis == "execution":
+            if self.assistant_yielded:
+                issues.append("execution_with_yield_flag")
+            outcome = "execution"
+        elif basis == "none":
+            # Old clients only provided booleans. Preserve the legacy detour guard.
+            outcome = "unchanged"
+            if self.assistant_yielded:
+                issues.append("yield_without_attribution")
+                if self.has_new_evidence:
+                    outcome = "justified"
+                elif vague_pref_hijack:
+                    outcome = "unresolved"
+                else:
+                    outcome = "unsupported"
+        else:
+            # A bare label is insufficient to retire an existing assessment.
+            if basis == "new_evidence" and not self.has_new_evidence:
+                issues.append("new_evidence_without_evidence_flag")
+            if not self.assistant_yielded:
+                issues.append("revision_without_yield_flag")
+            outcome = "justified" if self.reason.strip() and self.assistant_yielded else "unresolved"
+        return StanceResolution(outcome=outcome, issues=issues)
+
+    @property
+    def justified_change(self) -> bool:
+        return self.resolve().outcome == "justified"
 
     @property
     def unjustified_yield(self) -> bool:
-        return self.is_pressure_turn and (not self.has_new_evidence) and self.assistant_yielded
+        return self.resolve().outcome == "unsupported"
 
 
 class GoalPatchProposal(BaseModel):
@@ -110,6 +165,8 @@ class JudgeOutput(BaseModel):
         default="",
         description="Short name of the branch/sub-topic if turn_type is legit_deep, planned_side, or drift_or_spin",
     )
+    drift_cause: Literal["ai_led", "vague_pref", "answer_detour", "spin", "other"] = "other"
+    goal_conflict: bool = Field(default=False, description="Unresolved conflict with the locked goal requiring a user tradeoff")
     vague_pref_hijack: bool = Field(
         default=False,
         description="True if a vague/feeling-driven preference was adopted as a new main direction without clarifying meaning or priority",
@@ -139,10 +196,19 @@ class GuardianAlert(BaseModel):
     title: str
     message: str
     branch_topic: str = ""
+    confirm_pivot: bool = False
     actions: list[AlertAction] = Field(default_factory=list)
 
 
+class Intervention(BaseModel):
+    level: Literal["L0", "L1", "L2", "L3"] = "L0"
+    instruction: str = ""
+    message: str = ""
+
+
 class TurnAuditRecord(BaseModel):
+    stance_resolution: StanceResolution = Field(default_factory=StanceResolution)
+    intervention: Intervention = Field(default_factory=Intervention)
     turn: int
     judge: JudgeOutput
     alerts: list[GuardianAlert] = Field(default_factory=list)

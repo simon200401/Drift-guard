@@ -1,4 +1,4 @@
-"""Unified LLM client supporting both API keys (Gemini / OpenAI-compatible) and local CLIs (codex / gemini)."""
+"""Unified LLM client supporting both API keys (Gemini / OpenAI-compatible) and local CLIs (agy / codex / gemini)."""
 
 from __future__ import annotations
 
@@ -17,7 +17,8 @@ from pydantic import BaseModel
 
 T = TypeVar("T", bound=BaseModel)
 
-ProviderType = Literal["codex_cli", "gemini_cli", "gemini", "openai"]
+AGY_MODEL = "gemini-4-hydrogen-medium"
+ProviderType = Literal["agy_cli", "codex_cli", "gemini_cli", "gemini", "openai"]
 
 # Approximate per-1M token USD pricing for standard API models (subscription CLIs cost $0 marginal)
 MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
@@ -34,13 +35,17 @@ MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
 
 @dataclass
 class LLMConfig:
-    provider: ProviderType = "codex_cli"
-    model: str = "gpt-6.2-sol"
+    provider: ProviderType = "agy_cli"
+    model: str = ""
     reasoning_effort: str = "low"  # Used by codex_cli / reasoning models
     api_key: str | None = None
     base_url: str | None = None
     temperature: float = 0.2
     timeout: int = 120
+
+    def __post_init__(self) -> None:
+        if not self.model or self.model == "default":
+            self.model = {"agy_cli": AGY_MODEL, "codex_cli": "gpt-6.2-sol"}.get(self.provider, "default")
 
 
 @dataclass
@@ -52,9 +57,18 @@ class LLMCallResult:
     output_tokens: int = 0
     cost_usd: float = 0.0
     model_used: str = ""
+    duration_seconds: float | None = None
 
 
 def _resolve_cli_binary(name: str) -> str:
+    if name == "agy":
+        local = Path.home() / ".local" / "bin" / "agy"
+        if local.is_file() and os.access(local, os.X_OK):
+            return str(local)
+        found = shutil.which(name)
+        if found:
+            return str(Path(found).absolute())
+        raise FileNotFoundError("Antigravity CLI not found at ~/.local/bin/agy or on PATH")
     found = shutil.which(name)
     if found:
         return found
@@ -133,7 +147,7 @@ def is_non_retryable_error(err_text: str) -> bool:
 
 
 def estimate_cost_usd(provider: str, model: str, input_tokens: int, output_tokens: int) -> float:
-    if provider in {"codex_cli", "gemini_cli"}:
+    if provider in {"agy_cli", "codex_cli", "gemini_cli"}:
         return 0.0
     for key, (in_rate, out_rate) in MODEL_PRICING_PER_1M.items():
         if key in model:
@@ -154,7 +168,9 @@ class LLMClient:
     ) -> LLMCallResult:
         t0 = time.perf_counter()
         prov = self.config.provider
-        if prov == "codex_cli":
+        if prov == "agy_cli":
+            res = self._call_agy_cli(messages, system_prompt, None)
+        elif prov == "codex_cli":
             res = self._call_codex_cli(messages, system_prompt, schema_cls=None)
         elif prov == "gemini_cli":
             res = self._call_gemini_cli(messages, system_prompt)
@@ -175,7 +191,9 @@ class LLMClient:
     ) -> LLMCallResult:
         t0 = time.perf_counter()
         prov = self.config.provider
-        if prov == "codex_cli":
+        if prov == "agy_cli":
+            res = self._call_agy_cli(messages, system_prompt, schema_cls)
+        elif prov == "codex_cli":
             res = self._call_codex_cli(messages, system_prompt, schema_cls=schema_cls)
         elif prov == "gemini_cli":
             res = self._call_gemini_cli(messages, system_prompt, schema_cls=schema_cls)
@@ -196,6 +214,55 @@ class LLMClient:
             role = m.get("role", "user").upper()
             parts.append(f"[{role}]\n{m['content']}")
         return "\n\n".join(parts)
+
+    def _call_agy_cli(
+        self, messages: list[dict[str, str]], system_prompt: str, schema_cls: type[BaseModel] | None
+    ) -> LLMCallResult:
+        """One isolated Antigravity request. Do not fall back to another model or provider."""
+        model = self.config.model
+        if not re.fullmatch(r"gemini-[a-zA-Z0-9._-]+", model):
+            raise ValueError("Expected a Gemini model ID from agy models")
+        cmd = [_resolve_cli_binary("agy"), "--model", model, "--disable-slash-commands",
+               "--output-format", "json"]
+        prompt = self._flatten_prompt(messages, system_prompt)
+        with tempfile.TemporaryDirectory(prefix="dg-agy-") as tmp:
+            if schema_cls is not None:
+                path = Path(tmp) / "schema.json"
+                schema = strictify_json_schema(schema_cls.model_json_schema())
+                path.write_text(json.dumps(schema, ensure_ascii=False), encoding="utf-8")
+                cmd.extend(["--json-schema", str(path)])
+                prompt = "不要调用任何工具，严格按 Schema 输出 JSON。\n\n" + prompt
+            else:
+                prompt = "不要调用任何工具。\n\n" + prompt
+            proc = subprocess.run(
+                [*cmd, "-p", prompt], cwd=tmp, stdin=subprocess.DEVNULL, capture_output=True,
+                text=True, timeout=self.config.timeout, env={**os.environ, "DRIFT_GUARD_IN_HOOK": "1"},
+            )
+        if proc.returncode:
+            if "bind: operation not permitted" in proc.stderr:
+                raise RuntimeError("Antigravity cannot bind a local port in this environment")
+            raise RuntimeError(f"Antigravity exited {proc.returncode}. Check agy models and login")
+        payload = json.loads(proc.stdout)
+        if not isinstance(payload, dict):
+            raise ValueError("Expected a JSON object from Antigravity")
+        parsed = None
+        if schema_cls is not None:
+            raw = payload.get("structured_output")
+            if raw is None:
+                raise ValueError("Antigravity did not return structured_output")
+            parsed = schema_cls.model_validate_json(raw) if isinstance(raw, str) else schema_cls.model_validate(raw)
+            text = parsed.model_dump_json()
+        else:
+            text = payload.get("response")
+            if not isinstance(text, str) or not text.strip():
+                raise ValueError("Antigravity did not return a text response")
+        usage = payload.get("usage") or {}
+        return LLMCallResult(
+            text=text, parsed=parsed, model_used=f"agy_cli:{model}",
+            duration_seconds=payload.get("duration_seconds"),
+            input_tokens=int(usage.get("input_tokens") or usage.get("prompt_tokens") or 0),
+            output_tokens=int(usage.get("output_tokens") or usage.get("completion_tokens") or 0),
+        )
 
     def _call_codex_cli(
         self,

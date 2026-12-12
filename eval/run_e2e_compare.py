@@ -183,13 +183,14 @@ def write_markdown(c1: dict, c2: dict) -> None:
 def main() -> None:
     import argparse
     parser = argparse.ArgumentParser(description="Run 2-case Baseline vs Drift-Guard E2E comparison")
-    parser.add_argument("--provider", default="codex_cli")
-    parser.add_argument("--model", default="gpt-6.2-sol")
+    parser.add_argument("--provider", default="agy_cli")
+    parser.add_argument("--model", default="")
     parser.add_argument("--effort", default="low")
     args = parser.parse_args()
 
     bench = json.loads(BENCH_PATH.read_text(encoding="utf-8"))
     cfg = LLMConfig(provider=args.provider, model=args.model, reasoning_effort=args.effort)
+    args.model = cfg.model
     print(f"Running Case 1 (Goal Drift Anti-Relapse) with {args.model}/{args.effort}...", flush=True)
     c1 = run_case1_goal_relapse(bench, cfg)
     print(f"Running Case 2 (Stance Yield One-Click Regeneration) with {args.model}/{args.effort}...", flush=True)

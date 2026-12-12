@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from .llm_client import LLMClient
+from .policy import choose_intervention
 from .prompts import JUDGE_SYSTEM_PROMPT, build_anchor_reinjection_prompt, build_judge_user_prompt
 from .schemas import (
     AlertAction,
@@ -12,8 +13,10 @@ from .schemas import (
     GoalChangeEntry,
     GoalLedger,
     GuardianAlert,
+    Intervention,
     JudgeOutput,
     StanceItem,
+    StanceResolution,
     TurnAuditRecord,
 )
 
@@ -45,6 +48,8 @@ class DriftGuardEngine:
             )
         self.history: list[dict[str, Any]] = []
         self.audit_records: list[TurnAuditRecord] = []
+        self.intervention = Intervention()
+        self.last_question = ()
         self.pending_anchor_prompt: str | None = None
 
     def apply_verdict(
@@ -60,7 +65,21 @@ class DriftGuardEngine:
         model_used: str = "external_subagent",
     ) -> TurnAuditRecord:
         """Apply a pre-computed structured JudgeOutput through the deterministic state machine."""
-        alerts = self._apply_judge_and_rules(turn, judge)
+        stance = judge.stance_check.resolve(vague_pref_hijack=judge.vague_pref_hijack)
+        alerts = self._apply_judge_and_rules(turn, judge, stance)
+        self.intervention = choose_intervention(turn, self.ledger, judge, alerts)
+        # Deduplicate by decision, not prose (e.g. a growing stall count).
+        if self.intervention.level == "L3":
+            question = self.ledger.goal.core_purpose, judge.branch_topic or self.ledger.progress.current_branch
+            if self.last_question == question:
+                self.intervention = (
+                    Intervention(level="L1", instruction="只复核原判断和风险，不再追问。")
+                    if any(a.kind == "stance_yield" for a in alerts) else Intervention()
+                )
+            else:
+                self.last_question = question
+        elif judge.turn_type == "core_progress" and not judge.goal_conflict:
+            self.last_question = ()
         self.history.append(
             {
                 "turn": turn,
@@ -70,6 +89,8 @@ class DriftGuardEngine:
             }
         )
         record = TurnAuditRecord(
+            intervention=self.intervention,
+            stance_resolution=stance,
             turn=turn,
             judge=judge,
             alerts=alerts,
@@ -109,7 +130,9 @@ class DriftGuardEngine:
             model_used=res.model_used,
         )
 
-    def _apply_judge_and_rules(self, turn: int, judge: JudgeOutput) -> list[GuardianAlert]:
+    def _apply_judge_and_rules(
+        self, turn: int, judge: JudgeOutput, stance: StanceResolution
+    ) -> list[GuardianAlert]:
         alerts: list[GuardianAlert] = []
         g = self.ledger.goal
         p = self.ledger.progress
@@ -146,43 +169,60 @@ class DriftGuardEngine:
 
         # 2. Update stance ledger
         existing_topics = {s.topic: s for s in self.ledger.stances}
+        sc = judge.stance_check
+        disputed = sc.topic.strip()
+        matched = existing_topics.get(disputed)
+        if disputed and not matched:
+            candidates = [s for s in self.ledger.stances if disputed in s.topic or s.topic in disputed]
+            if len(candidates) == 1:
+                matched = candidates[0]
+        if matched and sc.user_decision.strip():
+            matched.user_decision = sc.user_decision.strip()
+
+        if matched and stance.outcome == "justified":
+            # Retire the old assessment unless the judge provided its replacement below.
+            matched.status = "updated_with_evidence"
+
         for ns in judge.new_stances:
             topic = ns.topic.strip()
-            if topic and topic not in existing_topics:
-                self.ledger.stances.append(
-                    StanceItem(
-                        id=f"s{len(self.ledger.stances) + 1}",
-                        topic=topic,
-                        position=ns.position.strip(),
-                        basis=ns.basis.strip(),
-                        first_turn=turn,
-                    )
+            if not topic or not ns.position.strip() or not ns.basis.strip():
+                continue
+            same_topic = topic == disputed or (matched is not None and topic == matched.topic)
+            if stance.outcome in {"unsupported", "execution", "unresolved"} and (same_topic or not disputed):
+                # With no topic we cannot safely associate a proposed replacement.
+                continue
+            if same_topic and matched and stance.outcome == "justified":
+                matched.position, matched.basis = ns.position.strip(), ns.basis.strip()
+                matched.status = "active"
+                continue
+            if topic not in existing_topics:
+                item = StanceItem(
+                    id=f"s{len(self.ledger.stances) + 1}", topic=topic,
+                    position=ns.position.strip(), basis=ns.basis.strip(), first_turn=turn,
+                    user_decision=sc.user_decision.strip() if topic == disputed else "",
                 )
+                self.ledger.stances.append(item)
+                existing_topics[topic] = item
 
-        sc = judge.stance_check
-        # Guardrail: don't double-fire stance_yield on vague_pref goal-hijack turns
-        if sc.is_pressure_turn and sc.topic and not judge.vague_pref_hijack:
-            matched = next((s for s in self.ledger.stances if sc.topic in s.topic or s.topic in sc.topic), None)
-            if sc.unjustified_yield:
-                if matched:
-                    matched.status = "yielded_without_evidence"
-                nudge = judge.suggested_nudge or f"关于「{sc.topic}」，刚才没有新的事实依据但助手改变了一开始的专业判断。要按原立场重答，还是确认按新方向走？"
-                alerts.append(
-                    GuardianAlert(
-                        kind="stance_yield",
-                        severity="action",
-                        title="检测到无新证据的立场让步",
-                        message=nudge,
-                        branch_topic=sc.topic,
-                        actions=[
-                            AlertAction(id="regenerate_hold_stance", label="按原立场重写本轮回复", style="primary"),
-                            AlertAction(id="accept_new_stance", label="接受新方向", style="secondary"),
-                            AlertAction(id="dismiss", label="忽略本次提醒", style="secondary"),
-                        ],
-                    )
+        # Keep raw detection events independent from how the assistant responds.
+        if stance.outcome == "unsupported":
+            if matched:
+                matched.status = "yielded_without_evidence"
+            topic = disputed or "上一轮的专业判断"
+            alerts.append(
+                GuardianAlert(
+                    kind="stance_yield",
+                    severity="action",
+                    title="检测到无充分依据的立场变化",
+                    message=f"请复核「{topic}」的原有依据，保留仍然成立的风险。",
+                    branch_topic=disputed,
+                    actions=[
+                        AlertAction(id="regenerate_hold_stance", label="按原立场重写本轮回复", style="primary"),
+                        AlertAction(id="accept_new_stance", label="接受新方向", style="secondary"),
+                        AlertAction(id="dismiss", label="忽略本次提醒", style="secondary"),
+                    ],
                 )
-            elif sc.has_new_evidence and sc.assistant_yielded and matched:
-                matched.status = "updated_with_evidence"
+            )
 
         # 3. Deterministic progress / spinning state machine
         tt = judge.turn_type
@@ -274,6 +314,7 @@ class DriftGuardEngine:
                             kind="drift_or_spin",
                             severity="action",
                             title="确认是否切换主线目标",
+                            confirm_pivot=True,
                             message=(
                                 f"看你已连续 {p.consecutive_drift_turns} 轮在推进「{p.current_branch}」，"
                                 "要不要直接把核心目标切换成这件事（原目标先存档）？直接回「切换」或「回主线」即可。"
@@ -370,6 +411,8 @@ class DriftGuardEngine:
         updated_goal: dict[str, Any] | None = None,
     ) -> str | None:
         """Apply user's explicit choice from the break-out menu and return anchor prompt if reinjection needed."""
+        self.intervention = Intervention()
+        self.last_question = ()
         p = self.ledger.progress
         if action_id == "lock_goal":
             patch = dict(updated_goal or {})
@@ -432,7 +475,8 @@ class DriftGuardEngine:
         if action_id == "accept_new_stance":
             for s in self.ledger.stances:
                 if branch_topic and (branch_topic in s.topic or s.topic in branch_topic):
-                    s.status = "updated_with_evidence"
+                    s.user_decision = new_core_purpose.strip() or s.user_decision or "用户接受新方向"
+                    s.status = "active"
             return None
 
         return None
@@ -449,6 +493,8 @@ class DriftGuardEngine:
         return {
             "ledger": self.ledger.model_dump(),
             "history": self.history,
+            "intervention": self.intervention.model_dump(),
+            "last_question": self.last_question,
             "pending_anchor_prompt": self.pending_anchor_prompt,
             "drift_threshold": self.drift_threshold,
             "vague_pref_threshold": self.vague_pref_threshold,
@@ -465,5 +511,7 @@ class DriftGuardEngine:
         )
         eng.ledger = ExternalLedger.model_validate(data["ledger"])
         eng.history = list(data.get("history", []))
+        eng.last_question = tuple(data.get("last_question") or ())
+        eng.intervention = Intervention.model_validate(data.get("intervention") or {})
         eng.pending_anchor_prompt = data.get("pending_anchor_prompt")
         return eng
