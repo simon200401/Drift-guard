@@ -23,15 +23,15 @@
 
 ```mermaid
 flowchart LR
-    User["用户（探讨 / 方案 / 设计任务）"] --> Host["宿主 Agent（Gemini CLI / Codex CLI）"]
+    User["用户（探讨 / 方案 / 设计任务）"] --> Host["宿主 Agent（Antigravity / Gemini CLI / Codex CLI）"]
     Host -- "MCP Stdio (6 Tools)" --> MCP["mcp_server.py（零外部 SDK）"]
-    Host -- "AfterAgent / Stop Hook 强制触发" --> Hook["adapters/hook_runner.py"]
-    MCP --> Core["core/engine.py（外部状态机）"]
+    Host -- "AfterAgent / Stop Hook 兜底触发" --> Hook["adapters/hook_runner.py"]
+    MCP --> Core["core/engine.py（外部确定性状态机）"]
     Hook --> Core
-    Core --> Disk["~/.drift-guard/sessions/*.json（独立外部账本）"]
-    Core --> Judge["独立裁判模型（可配置 CLI 订阅 / Gemini / OpenAI API）"]
+    Core --> Disk["~/.drift-guard/sessions/*.json（独立外部账本 + sidecar）"]
+    Core --> Judge["独立裁判（并行 Sub-Agent / 外置 API / 本地 CLI）"]
     Judge --> Core
-    Hook -- "BeforeAgent Hook（仅用户确认后回注锚点）" --> Host
+    Hook -- "BeforeAgent / PreInvocation（锚点回注 & 状态提醒）" --> Host
 ```
 
 ### 一键自安装（Agent 可直接执行）
@@ -122,12 +122,14 @@ python3 eval/run_eval.py --run-name my_run --provider codex_cli --model gpt-6.2-
 
 ```text
 drift-guard/
-├── install.py                  # Gemini CLI & Codex CLI 一键自安装脚本
-├── mcp_server.py               # 零依赖 JSON-RPC 2.0 Stdio MCP Server
-├── skill/SKILL.md              # 标准 Agent Skill 行为规范
-├── adapters/hook_runner.py     # Gemini (BeforeAgent/AfterAgent) & Codex (Stop) Hook 入口
-├── core/                       # 宿主无关核心引擎（账本、裁判 Prompt、状态机、磁盘持久化）
+├── README.md                   # 项目总览、一键安装与全量评测结论
+├── install.py                  # Antigravity / Gemini CLI / Codex CLI 一键自安装脚本
+├── mcp_server.py               # 零外部 SDK JSON-RPC 2.0 Stdio MCP Server（6 Tools）
+├── skill/SKILL.md              # 标准 Agent Skill（并行流水线 + 1 行状态条 + 自然交互）
+├── adapters/hook_runner.py     # Antigravity (PreInvocation/Stop)、Gemini & Codex Hook 入口
+├── core/                       # 宿主无关核心引擎（账本、裁判 Prompt、状态机、原子落盘）
 ├── benchmark/                  # Golden Eval v1.0（18 段人审集 + 33 轮勘误日志 + Schema）
-├── eval/                       # 离线评测 Runner、静态 HTML 报告生成器与端到端对照脚本
-└── docs/                       # 设计思考文档与实测案例
+├── eval/                       # 离线评测 Runner、静态 HTML 报告（codex_6_2_low）与 E2E 对照脚本
+├── tests/                      # 9 项端到端自动化回归测试（状态机 / MCP / Hook 并发与防竞态）
+└── docs/                       # 设计思考文档（design_rationale.md）与端到端对照实录
 ```

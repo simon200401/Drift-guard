@@ -15,8 +15,9 @@ venv/
 .vscode/
 .idea/
 
-# Local private chats / scratch & intermediate eval caches
+# Local private chats / scratch / agent handoff docs & intermediate eval caches
 local_private/
+HANDOFF*.md
 benchmark/raw_supplement/
 eval/reports/*/per_convo/
 *.log
