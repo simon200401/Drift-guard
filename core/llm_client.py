@@ -331,7 +331,7 @@ class LLMClient:
         if system_prompt:
             payload["systemInstruction"] = {"parts": [{"text": system_prompt}]}
 
-        base = (self.config.base_url or "https://generativelanguage.googleapis.com").rstrip("/")
+        base = (self.config.base_url or os.getenv("GEMINI_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
         url = f"{base}/v1beta/models/{self.config.model}:generateContent"
         resp = httpx.post(url, params={"key": api_key}, json=payload, timeout=self.config.timeout)
         resp.raise_for_status()

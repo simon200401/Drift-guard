@@ -16,6 +16,8 @@ from .engine import DriftGuardEngine
 from .llm_client import LLMClient, LLMConfig
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+# Load user-level ~/.drift-guard/.env first (takes precedence over repo .env without overriding shell env)
+load_dotenv(Path(os.getenv("DRIFT_GUARD_HOME", str(Path.home() / ".drift-guard"))) / ".env")
 load_dotenv(REPO_ROOT / ".env")
 
 
