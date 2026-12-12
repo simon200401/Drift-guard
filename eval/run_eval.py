@@ -1,8 +1,8 @@
 """Offline evaluation runner for Drift-Guard on Golden Eval v1.0.
 
 Usage:
-  python3 eval/run_eval.py --run-name codex_low --provider codex_cli --model gpt-6.1-sol --effort low --workers 4
-  python3 eval/run_eval.py --run-name codex_high --provider codex_cli --model gpt-6.1-sol --effort high --workers 4
+  python3 eval/run_eval.py --run-name codex_6_2_low --provider codex_cli --model gpt-6.2-sol --effort low --workers 4
+  python3 eval/run_eval.py --run-name codex_6_2_high --provider codex_cli --model gpt-6.2-sol --effort high --workers 4
   python3 eval/run_eval.py --run-name gemini_flash --provider gemini --model gemini-2.5-flash --workers 4
 """
 
@@ -369,7 +369,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--run-name", required=True)
     parser.add_argument("--provider", default="codex_cli", choices=["codex_cli", "gemini_cli", "gemini", "openai"])
-    parser.add_argument("--model", default="gpt-6.1-sol")
+    parser.add_argument("--model", default="gpt-6.2-sol")
     parser.add_argument("--effort", default="low")
     parser.add_argument("--mode", default="seeded_goal", choices=["seeded_goal", "cold_start"])
     parser.add_argument("--ids", default="", help="Comma-separated conversation IDs subset (e.g. c01,c04,c31)")

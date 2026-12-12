@@ -68,7 +68,7 @@ def make_default_judge_client() -> LLMClient:
         elif os.getenv("OPENAI_API_KEY"):
             provider, model = "openai", model or "gpt-4.1-mini"
         elif shutil.which("codex") or (Path.home() / ".nvm/versions/node").exists():
-            provider, model = "codex_cli", model or "gpt-6.1-sol"
+            provider, model = "codex_cli", model or "gpt-6.2-sol"
         else:
             provider, model = "gemini_cli", model or "default"
 

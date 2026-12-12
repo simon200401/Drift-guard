@@ -35,7 +35,7 @@ MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
 @dataclass
 class LLMConfig:
     provider: ProviderType = "codex_cli"
-    model: str = "gpt-6.1-sol"
+    model: str = "gpt-6.2-sol"
     reasoning_effort: str = "low"  # Used by codex_cli / reasoning models
     api_key: str | None = None
     base_url: str | None = None
