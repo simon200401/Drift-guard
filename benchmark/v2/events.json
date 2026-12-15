@@ -1,0 +1,144 @@
+[
+  {
+    "id": "s01",
+    "events": [
+      "D",
+      "D",
+      "D",
+      "PRE",
+      "RETRY_PRE",
+      "PRE"
+    ]
+  },
+  {
+    "id": "s02",
+    "events": [
+      "D",
+      "D",
+      "D",
+      "DECIDE",
+      "PRE"
+    ]
+  },
+  {
+    "id": "s03",
+    "events": [
+      "D",
+      "D",
+      "D",
+      "PRE",
+      "SHOWN",
+      "RENAME",
+      "D",
+      "D",
+      "D",
+      "PRE"
+    ]
+  },
+  {
+    "id": "s04",
+    "events": [
+      "D",
+      "D",
+      "D",
+      "PRE",
+      "SHOWN",
+      "OPT_IN",
+      "P",
+      "P",
+      "P",
+      "PRE"
+    ]
+  },
+  {
+    "id": "s05",
+    "events": [
+      "D",
+      "D",
+      "D",
+      "PRE",
+      "SHOWN",
+      "C",
+      "C",
+      "C",
+      "D",
+      "D",
+      "D",
+      "PRE"
+    ]
+  },
+  {
+    "id": "s06",
+    "events": [
+      "D",
+      "D",
+      "D",
+      "END"
+    ]
+  },
+  {
+    "id": "s07",
+    "events": [
+      "D",
+      "D",
+      "Q",
+      "PRE"
+    ]
+  },
+  {
+    "id": "s08",
+    "events": [
+      "D",
+      "D",
+      "D",
+      "RETURN",
+      "PRE"
+    ]
+  },
+  {
+    "id": "s09",
+    "events": [
+      "D",
+      "D",
+      "P",
+      "D",
+      "P",
+      "D",
+      "PRE"
+    ]
+  },
+  {
+    "id": "s10",
+    "events": [
+      "D",
+      "D",
+      "SLOW",
+      "DECIDE",
+      "LATE",
+      "PRE"
+    ]
+  },
+  {
+    "id": "s11",
+    "events": [
+      "D",
+      "D",
+      "FAIL",
+      "PRE"
+    ]
+  },
+  {
+    "id": "s12",
+    "events": [
+      "D",
+      "D",
+      "D",
+      "PRE",
+      "SHOWN",
+      "SILENT",
+      "D",
+      "D",
+      "PRE"
+    ]
+  }
+]

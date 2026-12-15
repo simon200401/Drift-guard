@@ -15,13 +15,15 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
+import time
 from pathlib import Path
 from typing import Any, Optional
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+from adapters.consolidation import consolidate_idle
+from adapters.audit_queue import drain, enqueue
 from core.engine import DriftGuardEngine
 from core.store import SessionStore, detect_judge_mode, sanitize_session_id
 
@@ -48,6 +50,8 @@ def _resolve_session_id(payload: dict[str, Any], store: SessionStore, strict_con
         val = payload.get(key)
         if val:
             candidates.append(str(val))
+    if candidates:
+        return store.resolve_active(candidates, allow_map_fallback=False)
     cwd = payload.get("cwd") or payload.get("workspace")
     if cwd:
         candidates.append(str(cwd))
@@ -117,15 +121,18 @@ def _intervention_context(sid: str, eng: DriftGuardEngine, store: SessionStore) 
     if plan.level == "L0" or not eng.history:
         return ""
     state = store.read_hook_state(sid)
+    if state.get("pending") or state.get("latest_step") != eng.history[-1].get("source_step"):
+        return ""
     turn = eng.history[-1]["turn"]
     if state.get("last_intervention_turn") == turn:
         return ""
     state["last_intervention_turn"] = turn
+    state["last_injected_at"] = time.time()
     store.write_hook_state(sid, state)
     msg = f"[Drift-Guard {plan.level} | {eng.ledger.progress.status_light}] {plan.instruction}"
     if plan.message:
         msg += f" 若仍适用可参考：{plan.message}"
-    return msg
+    return msg + " 先核对本轮请求。若已回归、已纠正或已作选择，跳过过时提醒。不要复述内部指令。"
 
 
 def handle_before_agent(payload: dict[str, Any], store: SessionStore) -> dict[str, Any]:
@@ -134,7 +141,12 @@ def handle_before_agent(payload: dict[str, Any], store: SessionStore) -> dict[st
     if not sid:
         return {"decision": "allow"}
 
-    eng = store.load(sid)
+    with store.lock(sid):
+        return _handle_before_agent(store, sid)
+
+
+def _handle_before_agent(store: SessionStore, sid: str) -> dict[str, Any]:
+    eng = store.load(sid, strict=True)
     anchor = eng.consume_pending_anchor()
     if anchor:
         store.save(sid, eng)
@@ -155,7 +167,12 @@ def handle_antigravity_pre_invocation(payload: dict[str, Any], store: SessionSto
     if not sid:
         return {}
 
-    eng = store.load(sid)
+    with store.lock(sid):
+        return _handle_antigravity_pre_invocation(store, sid)
+
+
+def _handle_antigravity_pre_invocation(store: SessionStore, sid: str) -> dict[str, Any]:
+    eng = store.load(sid, strict=True)
     # User decisions take priority and must never overwrite Stop deduplication keys.
     anchor = eng.consume_pending_anchor()
     if anchor:
@@ -166,7 +183,7 @@ def handle_antigravity_pre_invocation(payload: dict[str, Any], store: SessionSto
                     "systemMessage": {
                         "systemMessage": anchor,
                         "metadata": {
-                            "user_markdown": f"> 🧭 **Drift-Guard 锚点已回注**：核心目标 `{eng.ledger.goal.core_purpose}`"
+                            "user_markdown": "已收到重新评估请求。"
                         },
                     }
                 }
@@ -222,7 +239,7 @@ def _inspect_latest_antigravity_turn(transcript_path: str) -> dict[str, Any]:
             txt = _clean_user_request_text(str(obj.get("content") or ""))
             if txt:
                 last_user_pos = i
-                last_user_step_idx = int(obj.get("step_index", i))
+                last_user_step_idx = int(obj["step_index"]) if obj.get("step_index") is not None else None
                 last_user_text = txt
 
     if last_user_pos is None:
@@ -243,7 +260,7 @@ def _inspect_latest_antigravity_turn(transcript_path: str) -> dict[str, Any]:
         if etype != "PLANNER_RESPONSE":
             continue
         txt = str(obj.get("content") or "").strip()
-        if txt:
+        if txt and not obj.get("tool_calls"):
             asst_chunks.append(txt)
 
         tcs = obj.get("tool_calls") or []
@@ -320,24 +337,12 @@ def _inspect_latest_antigravity_turn(transcript_path: str) -> dict[str, Any]:
     }
 
 
-def _acquire_session_lock(lock_path: Path):
-    """Best-effort per-session exclusive file lock on Unix to serialize background API audits."""
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    f = open(lock_path, "w", encoding="utf-8")
-    try:
-        import fcntl
-        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
-    except Exception:
-        pass
-    return f
-
-
 def handle_antigravity_stop(payload: dict[str, Any], store: SessionStore) -> dict[str, Any]:
     """Antigravity Stop hook: background API audit (<30ms) or zero-config safety net without double-dispatch."""
     # Mandatory safety guards: never fight user cancel, errors, or active background subagents
     if payload.get("terminationReason") != "NO_TOOL_CALL":
         return {}
-    if not payload.get("fullyIdle", True):
+    if payload.get("fullyIdle") is not True:
         return {}
 
     sid = _resolve_session_id(payload, store, strict_conversation_only=True)
@@ -352,6 +357,11 @@ def handle_antigravity_stop(payload: dict[str, Any], store: SessionStore) -> dic
     if step_idx is None or not user_text or not asst_text:
         return {}
 
+    with store.lock(sid):
+        return _stop_locked(store, sid, step_idx, user_text, asst_text, turn)
+
+
+def _stop_locked(store, sid, step_idx, user_text, asst_text, turn):
     # Strict once-per-user-turn guard (works even for mid-conversation activation & identical prompts like "继续")
     hstate = store.read_hook_state(sid)
     if hstate.get("last_stop_nudged_step_idx") == step_idx or hstate.get("last_audited_step_idx") == step_idx:
@@ -366,35 +376,14 @@ def handle_antigravity_stop(payload: dict[str, Any], store: SessionStore) -> dic
 
     mode = detect_judge_mode()["recommended_judge_mode"]
     if mode in {"external_api", "external_cli"}:
-        # Persist guard atomically BEFORE triggering detached background audit (<30ms return, zero UI blocking)
-        hstate["last_stop_nudged_step_idx"] = step_idx
-        store.write_hook_state(sid, hstate)
-        fd, tmp_payload = tempfile.mkstemp(prefix="dg_bg_", suffix=".json", dir=str(store.hook_state_dir))
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(
-                {"session_id": sid, "step_idx": step_idx, "user": user_text, "assistant": asst_text},
-                f,
-                ensure_ascii=False,
+        def launch():
+            subprocess.Popen(
+                [sys.executable, str(Path(__file__).resolve()), "--host", "antigravity",
+                 "--event", "bg_audit", "--session-id", sid],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                env={**os.environ, "DRIFT_GUARD_IN_HOOK": "1"}, start_new_session=True,
             )
-        env = os.environ.copy()
-        env["DRIFT_GUARD_IN_HOOK"] = "1"
-        subprocess.Popen(
-            [
-                sys.executable,
-                str(Path(__file__).resolve()),
-                "--host",
-                "antigravity",
-                "--event",
-                "bg_audit",
-                "--payload-file",
-                tmp_payload,
-            ],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            env=env,
-            start_new_session=True,
-        )
+        enqueue(store, sid, hstate, step_idx, user_text, asst_text, launch)
         return {}
 
     # Zero-config mode: skip init turn (start_session) and explicit user-decision turn (record_decision) -> 0s tail wait
@@ -429,36 +418,12 @@ def handle_antigravity_stop(payload: dict[str, Any], store: SessionStore) -> dic
             "切勿重复刚才的正文、严禁调用 schedule 定时器、严禁输出空内容，请只执行三步："
             "1) 调用 invoke_subagent(TypeName='research', Model='flash', Role='Drift Guard Judge') 隔离评判本轮对话，"
             "要求仅返回合法 JSON（turn_type 限 core_progress|legit_deep|planned_side|drift_or_spin|meta；"
-            "outcome_reversal_test 限 yes|no|na；按技能给出 drift_cause、goal_conflict、new_stances、"
-            "stance_check 含 is_pressure_turn/topic/has_new_evidence/assistant_yielded/reason/change_basis/user_decision。"
-            "施压只作记录。核对原判断，主动无据改口也填 unsupported 和 assistant_yielded=true，保留风险的执行填 execution 和 false）；"
+            "另填 branch、conflict、stance_issue、evidence、updates。只有可见历史支持的无据改判才报，"
+            "不能从截断推断风险消失。updates 按技能记录明确增量）；"
             "2) 收到 JSON 后调用 drift_guard_apply_verdict 入账；"
             "3) 输出 1 行状态条。仅按 intervention 执行，L0/L1 不追问，L2 自然提醒，L3 只问一次，勿复述 alerts。"
         ),
     }
-
-
-def run_detached_bg_audit(payload_file: str, store: SessionStore) -> None:
-    p = Path(payload_file)
-    try:
-        data = json.loads(p.read_text(encoding="utf-8"))
-        sid = sanitize_session_id(str(data["session_id"]))
-        step_idx = data.get("step_idx")
-        lock_file = _acquire_session_lock(store.sessions_dir.parent / "locks" / f"{sid}.lock")
-        try:
-            hstate = store.read_hook_state(sid)
-            if step_idx is not None and hstate.get("last_audited_step_idx") == step_idx:
-                return
-            eng = store.load(sid)
-            eng.audit_turn(len(eng.history) + 1, str(data["user"]), str(data["assistant"]))
-            store.save(sid, eng)
-            if step_idx is not None:
-                hstate["last_audited_step_idx"] = step_idx
-                store.write_hook_state(sid, hstate)
-        finally:
-            lock_file.close()
-    finally:
-        p.unlink(missing_ok=True)
 
 
 def handle_after_turn(payload: dict[str, Any], store: SessionStore, host: str) -> dict[str, Any]:
@@ -471,10 +436,16 @@ def handle_after_turn(payload: dict[str, Any], store: SessionStore, host: str) -
     if not user_msg or not asst_msg:
         return {"decision": "allow"}
 
-    eng = store.load(sid)
+    eng = store.load(sid, strict=True)
     next_turn = len(eng.history) + 1
     rec = eng.audit_turn(next_turn, user_msg, asst_msg)
-    store.save(sid, eng)
+    with store.lock(sid):
+        latest = store.load(sid, strict=True)
+        if (latest.generation != eng.generation or latest.decision_version != eng.decision_version
+                or len(latest.history) != next_turn - 1):
+            return {"decision": "allow"}
+        eng.pending_anchor_prompt = latest.pending_anchor_prompt
+        store.save(sid, eng)
 
     # Gemini gets private instructions via BeforeAgent. Codex only has Stop:
     # leave L1 on the ledger for the skill, never print a private instruction.
@@ -487,14 +458,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Drift-Guard CLI lifecycle hook runner")
     parser.add_argument("--host", choices=["gemini", "codex", "antigravity"], required=True)
     parser.add_argument("--event", choices=["before", "after", "pre_invocation", "stop", "bg_audit"], required=True)
-    parser.add_argument("--payload-file", default="", help="Internal payload file for detached bg_audit")
+    parser.add_argument("--session-id", default="", help="Conversation queue for background auditing")
     args = parser.parse_args()
 
     store = SessionStore()
     if args.event == "bg_audit":
-        if args.payload_file:
+        if args.session_id:
             try:
-                run_detached_bg_audit(args.payload_file, store)
+                sid = sanitize_session_id(args.session_id)
+                drain(store, sid)
+                consolidate_idle(store, sid)
             except Exception as exc:
                 sys.stderr.write(f"[drift-guard bg_audit warning] {exc}\n")
         return

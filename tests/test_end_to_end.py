@@ -111,6 +111,7 @@ class TestCoreEngine(unittest.TestCase):
             ),
             seeded_goal={"core_purpose": "陶艺排课"},
         )
+        eng.legacy_replay = True  # Frozen vague-preference threshold.
         for i in range(1, 6):
             rec = eng.audit_turn(i, f"u{i}", f"a{i}")
             self.assertFalse(any(a.kind == "drift_or_spin" for a in rec.alerts))
@@ -133,7 +134,7 @@ class TestCoreEngine(unittest.TestCase):
         self.assertEqual(r11.ledger_snapshot.progress.status_light, "green")
         self.assertIsNone(r11.ledger_snapshot.progress.last_alert_turn)
 
-    def test_ignored_red_alert_triggers_natural_pivot_confirm(self) -> None:
+    def test_ignored_red_alert_never_implies_pivot(self) -> None:
         eng = DriftGuardEngine(
             judge_client=DummyJudgeClient(
                 [
@@ -161,10 +162,10 @@ class TestCoreEngine(unittest.TestCase):
         r4 = eng.audit_turn(4, "申请海外吧", "赛道拆解")
         self.assertEqual(r4.alerts, [])
         self.assertEqual(r4.ledger_snapshot.progress.status_light, "red")
-        # T5: user ignores 2nd turn -> triggers natural pivot confirmation (Bug 4 regression)
+        # Silence is not a request to change the goal.
         r5 = eng.audit_turn(5, "第一条赛道出规划", "极简骨架")
-        self.assertEqual(len(r5.alerts), 1)
-        self.assertEqual(r5.alerts[0].title, "确认是否切换主线目标")
+        self.assertEqual(r5.alerts, [])
+        self.assertEqual(r5.intervention.level, "L0")
         self.assertEqual(r5.ledger_snapshot.progress.status_light, "red")
 
     def test_interleaved_drift_and_window_reset_no_ghost_alarm(self) -> None:
@@ -392,7 +393,7 @@ class TestMCPAndHooks(unittest.TestCase):
             vresp = json.loads(json.loads(vproc.stdout.strip())["result"]["content"][0]["text"])
             self.assertTrue(any(a["kind"] == "stance_yield" for a in vresp["alerts"]))
 
-            # BeforeAgent hook (Gemini CLI) injects confirmed anchor via cwd mapping
+            # Unknown session must not inherit a different conversation in the same workspace.
             hproc = subprocess.run(
                 [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "gemini", "--event", "before"],
                 input=json.dumps({"session_id": "unknown-uuid", "cwd": os.getcwd(), "prompt": "下一步"}),
@@ -403,7 +404,7 @@ class TestMCPAndHooks(unittest.TestCase):
             )
             self.assertEqual(hproc.returncode, 0, hproc.stderr)
             hout = json.loads(hproc.stdout.strip())
-            self.assertIn("转向方案C", hout["hookSpecificOutput"]["additionalContext"])
+            self.assertEqual(hout, {"decision": "allow"})
 
             # Antigravity PreInvocation hook MUST NOT bleed across unrelated conversationIds (Bug 1 regression)
             aproc_other = subprocess.run(
@@ -481,7 +482,7 @@ class TestMCPAndHooks(unittest.TestCase):
             )
             self.assertEqual(json.loads(ap2b.stdout.strip()), {})
 
-            _apply_drift("3")  # escalates yellow -> red: injects immediately even on same lastUserInput!
+            _apply_drift("3")  # MCP returns L2 inline; a second hook would duplicate it.
             ap3 = subprocess.run(
                 [sys.executable, str(REPO_ROOT / "adapters/hook_runner.py"), "--host", "antigravity", "--event", "pre_invocation"],
                 input=json.dumps({"conversationId": "t1", "lastUserInput": "还有啥猫好养"}),
@@ -490,7 +491,7 @@ class TestMCPAndHooks(unittest.TestCase):
                 env=env,
                 timeout=15,
             )
-            self.assertIn("red", json.dumps(json.loads(ap3.stdout.strip())))
+            self.assertEqual(json.loads(ap3.stdout.strip()), {})
             self.assertTrue((Path(tmp) / "hook_state/t1.json").exists())
 
             # Test Antigravity Stop Hook invariants (mid-conversation start, cancel guard, fullyIdle guard, once-per-step)

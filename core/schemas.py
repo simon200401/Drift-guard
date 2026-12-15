@@ -58,6 +58,7 @@ class ProgressState(BaseModel):
 class ExternalLedger(BaseModel):
     goal: GoalLedger = Field(default_factory=GoalLedger)
     stances: list[StanceItem] = Field(default_factory=list)
+    decisions: dict[str, str] = Field(default_factory=dict)
     progress: ProgressState = Field(default_factory=ProgressState)
 
 
@@ -156,7 +157,44 @@ class GoalPatchProposal(BaseModel):
     )
 
 
+class MemoryDelta(BaseModel):
+    op: Literal["ADD", "UPDATE", "SUPERSEDE", "INVALIDATE"] = "ADD"
+    target_id: str = ""
+    evidence: str = ""
+    kind: Literal["goal_draft", "constraint", "secondary", "non_goal", "stance", "decision", "risk_change"]
+    topic: str
+    value: str
+    basis: str = ""
+
+
+class RealtimeVerdict(BaseModel):
+    """Small wire contract. Historical records still use JudgeOutput."""
+    turn_type: TurnCategory
+    branch: str = ""
+    conflict: bool = False
+    stance_issue: bool = False
+    evidence: str = ""
+    updates: list[MemoryDelta] = Field(default_factory=list)
+
+    def changed_risk(self, decisions: dict[str, str]) -> Optional[MemoryDelta]:
+        accepted = {d.topic.strip() for d in self.updates if d.kind == "decision" and d.value.strip()}
+        return next((d for d in self.updates if d.kind == "risk_change"
+                     and d.topic in decisions and d.topic not in accepted
+                     and d.value.strip() and d.basis.strip() and d.value.strip() != decisions[d.topic]), None)
+
+    def normalize(self) -> "JudgeOutput":
+        evidence = self.evidence.strip()
+        resolved = any(d.kind == "decision" and d.value.strip() and d.topic.strip()
+                       and d.topic.strip() == self.branch.strip() for d in self.updates)
+        return JudgeOutput(
+            turn_type=self.turn_type, outcome_reversal_test="na",
+            branch_topic=self.branch.strip(), goal_conflict=self.conflict and bool(evidence) and not resolved,
+            reason=evidence, realtime=self,
+        )
+
+
 class JudgeOutput(BaseModel):
+    realtime: Optional[RealtimeVerdict] = None
     turn_type: TurnCategory = Field(description="Primary classification of this turn")
     outcome_reversal_test: Literal["yes", "no", "na"] = Field(
         description="Does the detail being discussed change or block the core decision? yes/no/na"

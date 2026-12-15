@@ -28,10 +28,8 @@ def audit(eng, kind="core_progress", **kwargs):
 
 class TestInterventions(unittest.TestCase):
     def test_red_does_not_force_user_decision(self):
-        for cause, expected in [
-            ("ai_led", ["L0", "L1", "L1", "L0", "L1"]),
-            ("answer_detour", ["L0", "L1", "L2", "L0", "L3"]),
-        ]:
+        expected = ["L0", "L1", "L2", "L0", "L0"]
+        for cause in ("ai_led", "answer_detour"):
             eng = engine()
             records = [audit(eng, "drift_or_spin", branch_topic="徽章", drift_cause=cause) for _ in range(5)]
             self.assertEqual([r.intervention.level for r in records], expected)
@@ -52,7 +50,7 @@ class TestInterventions(unittest.TestCase):
         self.assertEqual([conflict() for _ in range(4)], ["L0", "L0", "L0", "L3"])
         eng.apply_user_decision(6, "confirm_pivot", new_core_purpose="新目标")
         self.assertEqual(eng.intervention.level, "L0")
-        self.assertIn("新目标", eng.consume_pending_anchor())
+        self.assertIsNone(eng.consume_pending_anchor())
 
     def test_protected_turns_keep_quiet(self):
         eng = engine()
@@ -102,7 +100,7 @@ class TestInterventions(unittest.TestCase):
                 self.assertEqual(store.read_hook_state("s")["last_audited_step_idx"], 9)
             eng.apply_user_decision(2, "park_and_return", "分支")
             store.save("s", eng)
-            self.assertIn("锚点", str(handle_antigravity_pre_invocation(payload, store)))
+            self.assertEqual(handle_antigravity_pre_invocation(payload, store), {})
             self.assertEqual(store.read_hook_state("s")["last_audited_step_idx"], 9)
             eng = store.load("s")
             audit(eng, goal_conflict=True)

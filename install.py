@@ -232,7 +232,7 @@ def main() -> None:
     print(
         "\nDone!\n"
         "  • Zero-config mode (Antigravity): works out of the box using parallel `flash` judge subagent + 1-line status bar (~6-8s post-reply).\n"
-        "  • Zero-latency invisible mode (Recommended): add 1 line `GEMINI_API_KEY=...` (or `OPENAI_API_KEY=...`) in `~/.drift-guard/.env` -> <30ms detached background audit with zero extra bubbles."
+        "  • Antigravity background audits: set DRIFT_GUARD_JUDGE_PROVIDER=agy_cli in ~/.drift-guard/.env (default gemini-4-hydrogen-medium), or configure an external API key."
     )
 
 

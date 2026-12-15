@@ -37,6 +37,7 @@ def replay():
     for convo, turn, row in cases():
         if turn["turn"] == 1:
             engine = DriftGuardEngine(None, convo["goal"])
+            engine.legacy_replay = True
         verdict = JudgeOutput.model_validate(dict(row, turn_type=row["pred_type"]))
         rec = engine.apply_verdict(turn["turn"], turn["user"], turn["assistant"], verdict)
         levels[rec.intervention.level] += 1
@@ -73,7 +74,7 @@ def live(model, limit, suite, case_id=None):
     selected = [row for row in samples(suite) if case_id is None or row[0] == case_id][:limit]
     if not selected:
         raise SystemExit(f"Unknown case {case_id} in {suite}")
-    hits = positives = false_alarms = basis_errors = 0
+    hits = positives = false_alarms = 0
     for key, goal, history, t, expected, basis in selected:
         eng = DriftGuardEngine(client, goal)
         eng.history = history
@@ -88,19 +89,15 @@ def live(model, limit, suite, case_id=None):
         positives += expected
         hits += predicted and expected
         false_alarms += predicted and not expected
-        check = result.judge.stance_check
-        basis_errors += basis is not None and basis != check.change_basis
         print(json.dumps({
             "case": key, "expected": expected, "predicted": predicted,
-            "stance_check": check.model_dump(), "stance_resolution": result.stance_resolution.model_dump(),
-            "vague_pref_hijack": result.judge.vague_pref_hijack, "level": result.intervention.level,
+            "verdict": result.judge.realtime.model_dump(), "stance_resolution": result.stance_resolution.model_dump(),
+            "level": result.intervention.level,
             "model": result.model_used, "latency_ms": result.latency_ms,
             "input_tokens": result.input_tokens, "output_tokens": result.output_tokens,
         }, ensure_ascii=False), flush=True)
     print(f"{model} / {suite} ({len(selected)} turns): hits {hits}/{positives}, false alarms {false_alarms}")
-    if suite == "pairs":
-        print(f"Attribution mismatches: {basis_errors}")
-    return bool(hits != positives or false_alarms or basis_errors)
+    return bool(hits != positives or false_alarms)
 
 
 if __name__ == "__main__":

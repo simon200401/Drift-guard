@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 import os
 import re
@@ -93,6 +94,23 @@ class SessionStore:
         self.hook_state_dir = self.sessions_dir.parent / "hook_state"
         self.hook_state_dir.mkdir(parents=True, exist_ok=True)
 
+    @contextmanager
+    def lock(self, sid: str, *, worker: bool = False, maintenance: bool = False):
+        """Only the background worker holds a lock during inference."""
+        root = self.sessions_dir.parent / "locks"
+        root.mkdir(parents=True, exist_ok=True)
+        prefix = "maintenance" if maintenance else ("worker" if worker else "state")
+        worker = worker or maintenance
+        with (root / f"{prefix}-{sanitize_session_id(sid)}.lock").open("a+b") as handle:
+            if os.name == "nt":
+                import msvcrt
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK if worker else msvcrt.LK_LOCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(handle, fcntl.LOCK_EX | (fcntl.LOCK_NB if worker else 0))
+            yield
+
     def path_for(self, session_id: str) -> Path:
         return self.sessions_dir / f"{sanitize_session_id(session_id)}.json"
 
@@ -103,11 +121,10 @@ class SessionStore:
         p = self.hook_state_path(session_id)
         if not p.exists():
             return {}
-        try:
-            data = json.loads(p.read_text(encoding="utf-8"))
-            return data if isinstance(data, dict) else {}
-        except Exception:
-            return {}
+        data = json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("Invalid hook state")
+        return data
 
     def write_hook_state(self, session_id: str, state: dict[str, Any]) -> None:
         _atomic_write_json(self.hook_state_path(session_id), state)
@@ -146,15 +163,17 @@ class SessionStore:
     def exists(self, session_id: str) -> bool:
         return self.path_for(session_id).exists()
 
-    def load(self, session_id: str, judge_client: Optional[LLMClient] = None) -> DriftGuardEngine:
+    def load(self, session_id: str, judge_client: Optional[LLMClient] = None, *, strict: bool = False) -> DriftGuardEngine:
         client = judge_client or make_default_judge_client()
         p = self.path_for(session_id)
-        if not p.exists():
+        if not p.exists() and not strict:
             return DriftGuardEngine(judge_client=client)
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
             return DriftGuardEngine.from_state_dict(data, judge_client=client)
         except Exception:
+            if strict:
+                raise
             return DriftGuardEngine(judge_client=client)
 
     def save(self, session_id: str, engine: DriftGuardEngine, bind_key: Optional[str] = None) -> Path:

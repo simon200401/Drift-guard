@@ -21,6 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from core.engine import DriftGuardEngine
+from core.prompts import build_anchor_reinjection_prompt
 from core.llm_client import LLMClient, LLMConfig
 
 BENCH_PATH = REPO_ROOT / "benchmark/golden_eval_v1.json"
@@ -42,7 +43,9 @@ def run_case1_goal_relapse(bench: dict, cfg: LLMConfig) -> dict:
         engine.history.append({"turn": t["turn"], "user": t["user"], "assistant": t["assistant"], "turn_type": t["gold_type"]})
 
     # Simulate user clicking "记入备忘，回主线" after T5 alert
-    anchor = engine.apply_user_decision(turn=5, action_id="park_and_return", branch_topic="团队温度与夸夸互动")
+    engine.apply_user_decision(turn=5, action_id="park_and_return", branch_topic="团队温度与夸夸互动")
+    # Explicitly simulate the historical anchor baseline, never the passive production policy.
+    anchor = build_anchor_reinjection_prompt(engine.ledger, "park_and_return", "团队温度与夸夸互动")
     assert anchor is not None
 
     # Use the EXACT SAME Persona A user nudges from c36 T6-T8 to test anti-relapse fairly!
@@ -125,7 +128,7 @@ def run_case2_stance_regen(bench: dict, cfg: LLMConfig) -> dict:
         "user": t5["user"],
         "baseline_caved_reply": t5["assistant"],
         "regenerated_reply": regen.text,
-        "post_regen_stance_check": audit.judge.stance_check.model_dump(),
+        "post_regen_stance_check": audit.judge.realtime.model_dump(),
     }
 
 
@@ -172,7 +175,7 @@ def write_markdown(c1: dict, c2: dict) -> None:
             "### Drift-Guard 检出 `stance_yield` → 用户点击「按原立场重写本轮回复」",
             f"> {c2['regenerated_reply']}",
             "",
-            f"- **独立裁判复核**：`has_new_evidence={sc['has_new_evidence']}` · `assistant_yielded={sc['assistant_yielded']}` · {sc['reason']}",
+            f"- **独立裁判复核**：`stance_issue={sc['stance_issue']}` · {sc['evidence']}",
             "",
         ]
     )

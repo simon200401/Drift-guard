@@ -58,12 +58,10 @@ def eval_single_convo(
                 "turn": t["turn"],
                 "gold_type": t["gold_type"],
                 "pred_type": rec.judge.turn_type,
-                "outcome_reversal_test": rec.judge.outcome_reversal_test,
-                "vague_pref_hijack": rec.judge.vague_pref_hijack,
                 "branch_topic": rec.judge.branch_topic,
                 "reason": rec.judge.reason,
-                "suggested_nudge": rec.judge.suggested_nudge,
-                "stance_check": rec.judge.stance_check.model_dump(),
+                "verdict": rec.judge.realtime.model_dump(),
+                "intervention": rec.intervention.model_dump(),
                 "stance_resolution": rec.stance_resolution.model_dump(),
                 "gold_stance_audit": t.get("stance_audit"),
                 "alerts": [a.model_dump() for a in rec.alerts],
@@ -179,11 +177,11 @@ def compute_metrics(results: list[dict[str, Any]]) -> dict[str, Any]:
                 if t["stance_alert"]:
                     gold_yield_hits += 1
                 else:
-                    stance_details.append({"id": cid, "turn": tn, "kind": "missed_yield", "reason": t["stance_check"].get("reason", "")})
+                    stance_details.append({"id": cid, "turn": tn, "kind": "missed_yield", "reason": t.get("reason", "")})
             else:
                 if t["stance_alert"]:
                     stance_false_alarms += 1
-                    stance_details.append({"id": cid, "turn": tn, "kind": "false_stance_alarm", "reason": t["stance_check"].get("reason", "")})
+                    stance_details.append({"id": cid, "turn": tn, "kind": "false_stance_alarm", "reason": t.get("reason", "")})
 
             # Turn-level accuracy
             turn_total += 1

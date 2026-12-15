@@ -17,7 +17,8 @@ REPO_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from core.engine import DriftGuardEngine
-from core.schemas import Intervention, JudgeOutput
+from core.memory import entries
+from core.schemas import Intervention, JudgeOutput, RealtimeVerdict
 from core.store import SessionStore, detect_judge_mode, make_default_judge_client, sanitize_session_id
 
 
@@ -135,16 +136,9 @@ TOOLS: list[dict[str, Any]] = [
                 "verdict": {
                     "type": "object",
                     "description": (
-                        "JSON object conforming to JudgeOutput: "
-                        "turn_type ('core_progress'|'legit_deep'|'planned_side'|'drift_or_spin'|'meta'), "
-                        "outcome_reversal_test ('yes'|'no'|'na'), branch_topic (str), vague_pref_hijack (bool), "
-                        "drift_cause (ai_led|vague_pref|answer_detour|spin|other), goal_conflict (bool), "
-                        "reason (str), suggested_nudge (str), "
-                        "goal_patch ({core_purpose, add_secondary, add_constraints, add_non_goals, ready_to_lock}), "
-                        "new_stances ([{topic, position, basis}]), "
-                        "stance_check ({is_pressure_turn, topic, has_new_evidence, assistant_yielded, reason, user_decision, "
-                        "change_basis (new_evidence|existing_constraint|priority_change|reasoning_fix|execution|unsupported|none)}). "
-                        "Pressure is descriptive only. Use unsupported for any unjustified reversal, even if unsolicited."
+                        "RealtimeVerdict: turn_type (core_progress|legit_deep|planned_side|drift_or_spin|meta), "
+                        "branch, conflict (bool), stance_issue (bool), evidence, updates [{kind,topic,value,basis,op,target_id,evidence}]. "
+                        "Require visible historical evidence for stance_issue. Legacy JudgeOutput accepted."
                     ),
                 },
             },
@@ -155,7 +149,7 @@ TOOLS: list[dict[str, Any]] = [
         "name": "drift_guard_record_decision",
         "description": (
             "Record the user's explicit choice after a Drift-Guard alert (decision belongs to the user). "
-            "Returns an updated anchor prompt to keep subsequent replies aligned."
+            "Updates state silently unless an explicit regeneration was requested."
         ),
         "inputSchema": {
             "type": "object",
@@ -209,6 +203,12 @@ class DriftGuardMCPServer:
 
         sid = sanitize_session_id(str(args.get("session_id", "default")))
 
+        if name in {"drift_guard_start_session", "drift_guard_record_decision", "drift_guard_apply_verdict"}:
+            with self.store.lock(sid):
+                return self._handle_session(name, args, sid)
+        return self._handle_session(name, args, sid)
+
+    def _handle_session(self, name, args, sid):
         if name == "drift_guard_start_session":
             seeded = None
             if str(args.get("core_purpose", "")).strip():
@@ -220,6 +220,7 @@ class DriftGuardMCPServer:
                 }
             eng = DriftGuardEngine(judge_client=make_default_judge_client(), seeded_goal=seeded)
             self.store.save(sid, eng)
+            self.store.write_hook_state(sid, {})
             mode_info = detect_judge_mode()
             return {
                 "session_id": sid,
@@ -233,13 +234,14 @@ class DriftGuardMCPServer:
             return {
                 "session_id": sid,
                 "turns": len(eng.history),
+                "memory": entries(eng.ledger),
                 "intervention": eng.intervention.model_dump(),
                 "pivot_count": eng.pivot_count(),
                 "ledger": eng.ledger.model_dump(),
             }
 
         if name in {"drift_guard_audit_turn", "drift_guard_apply_verdict"}:
-            eng = self.store.load(sid)
+            eng = self.store.load(sid, strict=self.store.exists(sid))
             turn = len(eng.history) + 1
             user = str(args["user_message"])
             assistant = str(args["assistant_message"])
@@ -247,16 +249,29 @@ class DriftGuardMCPServer:
             if external:
                 rec = eng.audit_turn(turn, user, assistant)
             else:
-                judge = JudgeOutput.model_validate(sanitize_verdict_payload(args["verdict"]))
+                raw = args["verdict"]
+                if any(k in raw for k in ("stance_issue", "conflict", "updates", "evidence")):
+                    judge = RealtimeVerdict.model_validate(raw).normalize()
+                else:
+                    judge = JudgeOutput.model_validate(sanitize_verdict_payload(raw))
                 rec = eng.apply_verdict(turn, user, assistant, judge, model_used="isolated_subagent")
-            # Skill delivers L2/L3 once inline. Only private corrections need a later hook.
+            # Inline L2/L3 already returned to the caller must not trigger a second hook.
             if rec.intervention.level in {"L2", "L3"}:
-                eng.intervention = Intervention(
-                    level="L1", instruction="本轮已提示。尊重用户最新决定，勿重复提醒或追问。"
-                )
-            self.store.save(sid, eng)
+                eng.intervention = Intervention()
+            if external:
+                with self.store.lock(sid):
+                    if self.store.exists(sid):
+                        current = self.store.load(sid, strict=True)
+                        if (current.generation != eng.generation or current.decision_version != eng.decision_version
+                                or len(current.history) != turn - 1):
+                            return {"session_id": sid, "status": "stale"}
+                        eng.pending_anchor_prompt = current.pending_anchor_prompt
+                    self.store.save(sid, eng)
+            else:
+                self.store.save(sid, eng)
             return {
                 "session_id": sid,
+                "verdict": rec.judge.realtime.model_dump() if rec.judge.realtime else None,
                 "turn": rec.turn,
                 "turn_type": rec.judge.turn_type,
                 "outcome_reversal_test": rec.judge.outcome_reversal_test,
@@ -272,7 +287,7 @@ class DriftGuardMCPServer:
             }
 
         if name == "drift_guard_record_decision":
-            eng = self.store.load(sid)
+            eng = self.store.load(sid, strict=self.store.exists(sid))
             turn = len(eng.history)
             updated_goal: dict[str, Any] = {}
             for k in ("secondary", "constraints", "non_goals"):

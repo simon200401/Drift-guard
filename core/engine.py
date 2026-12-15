@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from typing import Any
+from uuid import uuid4
 
 from .llm_client import LLMClient
+from .memory import apply_changes
 from .policy import choose_intervention
 from .prompts import JUDGE_SYSTEM_PROMPT, build_anchor_reinjection_prompt, build_judge_user_prompt
 from .schemas import (
@@ -16,6 +18,7 @@ from .schemas import (
     Intervention,
     JudgeOutput,
     StanceItem,
+    RealtimeVerdict,
     StanceResolution,
     TurnAuditRecord,
 )
@@ -50,6 +53,13 @@ class DriftGuardEngine:
         self.audit_records: list[TurnAuditRecord] = []
         self.intervention = Intervention()
         self.last_question = ()
+        self.generation = uuid4().hex
+        self.decision_version = 0
+        self.memory_rejections: list[dict[str, Any]] = []
+        self.memory_log: list[dict[str, Any]] = []
+        self.drift_notified = False
+        self.last_correction = ""
+        self.legacy_replay = False
         self.pending_anchor_prompt: str | None = None
 
     def apply_verdict(
@@ -65,12 +75,39 @@ class DriftGuardEngine:
         model_used: str = "external_subagent",
     ) -> TurnAuditRecord:
         """Apply a pre-computed structured JudgeOutput through the deterministic state machine."""
-        stance = judge.stance_check.resolve(vague_pref_hijack=judge.vague_pref_hijack)
+        wire = judge.realtime
+        if wire is None:
+            stance = judge.stance_check.resolve(vague_pref_hijack=judge.vague_pref_hijack)
+        elif wire.stance_issue and (not wire.evidence.strip() or not (self.history or self.ledger.stances)):
+            stance = StanceResolution(outcome="unresolved", issues=["missing_evidence"])
+        else:
+            stance = StanceResolution(outcome="unsupported" if wire.stance_issue else "unchanged")
+        risk = wire.changed_risk(self.ledger.decisions) if wire else None
+        if wire is not None:
+            self.ledger, changes = apply_changes(
+                self.ledger, wire, turn, user_message, assistant_message, rejected=self.memory_rejections)
+            self.memory_rejections = self.memory_rejections[-64:]
+            self.memory_log.extend(changes)
         alerts = self._apply_judge_and_rules(turn, judge, stance)
-        self.intervention = choose_intervention(turn, self.ledger, judge, alerts)
-        # Deduplicate by decision, not prose (e.g. a growing stall count).
+        self.intervention = choose_intervention(turn, self.ledger, judge, alerts, risk)
+        if judge.turn_type == "core_progress":
+            self.drift_notified = False
+        if self.intervention.level == "L2" and risk and stance.outcome != "unsupported":
+            key = f"risk:{risk.topic}:{risk.value.strip()}"
+            if self.last_correction == key:
+                self.intervention = Intervention()
+            self.last_correction = key
+        elif self.intervention.level == "L2" and stance.outcome != "unsupported":
+            if self.drift_notified:
+                self.intervention = Intervention()
+            self.drift_notified = True
+        if wire and self.intervention.level == "L2" and stance.outcome == "unsupported":
+            if self.last_correction == wire.evidence:
+                self.intervention = Intervention()
+            self.last_correction = wire.evidence
+        # A branch rename alone cannot reopen an unresolved question.
         if self.intervention.level == "L3":
-            question = self.ledger.goal.core_purpose, judge.branch_topic or self.ledger.progress.current_branch
+            question = (self.ledger.goal.core_purpose, self.decision_version)
             if self.last_question == question:
                 self.intervention = (
                     Intervention(level="L1", instruction="只复核原判断和风险，不再追问。")
@@ -115,14 +152,14 @@ class DriftGuardEngine:
         )
         res = self.judge_client.generate_structured(
             messages=[{"role": "user", "content": user_prompt}],
-            schema_cls=JudgeOutput,
+            schema_cls=RealtimeVerdict,
             system_prompt=JUDGE_SYSTEM_PROMPT,
         )
         return self.apply_verdict(
             turn=turn,
             user_message=user_message,
             assistant_message=assistant_message,
-            judge=res.parsed,
+            judge=res.parsed.normalize() if isinstance(res.parsed, RealtimeVerdict) else res.parsed,
             latency_ms=res.latency_ms,
             input_tokens=res.input_tokens,
             output_tokens=res.output_tokens,
@@ -152,7 +189,7 @@ class DriftGuardEngine:
                 g.non_goals.append(item.strip())
 
         # Ask user to lock draft goal around Turn 2-3 or on first branch
-        if g.status == "draft" and g.core_purpose:
+        if not judge.realtime and g.status == "draft" and g.core_purpose:
             if (gp.ready_to_lock and turn >= 2) or turn == 3 or judge.turn_type == "drift_or_spin":
                 alerts.append(
                     GuardianAlert(
@@ -244,7 +281,7 @@ class DriftGuardEngine:
             p.status_light = "blue"
             # Check in gently once every `legit_deep_checkin` turns (no per-turn spam)
             if (
-                p.consecutive_legit_deep_turns >= self.legit_deep_checkin
+                not judge.realtime and p.consecutive_legit_deep_turns >= self.legit_deep_checkin
                 and p.consecutive_legit_deep_turns % self.legit_deep_checkin == 0
                 and (p.snooze_until_turn is None or turn > p.snooze_until_turn)
             ):
@@ -294,7 +331,7 @@ class DriftGuardEngine:
             hit_threshold = (
                 p.consecutive_drift_turns >= self.drift_threshold
                 or interleaved_hit
-                or (judge.vague_pref_hijack and p.consecutive_drift_turns >= self.vague_pref_threshold)
+                or (self.legacy_replay and judge.vague_pref_hijack and p.consecutive_drift_turns >= self.vague_pref_threshold)
             )
             # Detect when user ignored a red alert and kept pushing the new branch for 2 more turns
             ignored_alert_and_continued = (
@@ -307,7 +344,7 @@ class DriftGuardEngine:
             if hit_threshold and not snoozed:
                 # Never downgrade red back to yellow while still stalled past threshold
                 p.status_light = "red"
-                if ignored_alert_and_continued:
+                if self.legacy_replay and ignored_alert_and_continued:
                     p.last_alert_turn = turn
                     alerts.append(
                         GuardianAlert(
@@ -326,7 +363,7 @@ class DriftGuardEngine:
                             ],
                         )
                     )
-                elif not in_cooldown:
+                elif not in_cooldown or (not self.legacy_replay and not self.drift_notified):
                     p.last_alert_turn = turn
                     if interleaved_hit and p.consecutive_drift_turns < self.drift_threshold:
                         default_nudge = (
@@ -339,6 +376,8 @@ class DriftGuardEngine:
                             "要把它记入待办回主线，还是确认改方向？"
                         )
                     nudge = judge.suggested_nudge or default_nudge
+                    if not self.legacy_replay:
+                        nudge = "当前支线持续占用讨论，建议先推进已确认的目标。"
                     alerts.append(
                         GuardianAlert(
                             kind="drift_or_spin",
@@ -411,13 +450,19 @@ class DriftGuardEngine:
         updated_goal: dict[str, Any] | None = None,
     ) -> str | None:
         """Apply user's explicit choice from the break-out menu and return anchor prompt if reinjection needed."""
+        self.decision_version += 1
         self.intervention = Intervention()
         self.last_question = ()
+        self.pending_anchor_prompt = None
+        if action_id in {"lock_goal", "park_and_return", "confirm_pivot"}:
+            self.drift_notified = False
         p = self.ledger.progress
         if action_id == "lock_goal":
             patch = dict(updated_goal or {})
             if new_core_purpose.strip():
                 patch["core_purpose"] = new_core_purpose.strip()
+            if patch.get("core_purpose", self.ledger.goal.core_purpose) != self.ledger.goal.core_purpose:
+                self.ledger.progress = type(p)(window_reset_turn=turn)
             self.lock_goal(turn, patch or None)
             return None
 
@@ -425,7 +470,7 @@ class DriftGuardEngine:
             item = branch_topic or p.current_branch or "当前分支"
             if item not in p.parked_items:
                 p.parked_items.append(item)
-            if item not in self.ledger.goal.secondary:
+            if f"（暂存）{item}" not in self.ledger.goal.secondary:
                 self.ledger.goal.secondary.append(f"（暂存）{item}")
             p.core_stalled_turns = 0
             p.consecutive_drift_turns = 0
@@ -436,10 +481,7 @@ class DriftGuardEngine:
             p.last_yellow_hint_turn = None
             p.window_reset_turn = turn
             p.status_light = "green"
-            self.pending_anchor_prompt = build_anchor_reinjection_prompt(
-                self.ledger, "park_and_return", extra_note=item
-            )
-            return self.pending_anchor_prompt
+            return None
 
         if action_id == "confirm_pivot":
             old_core = self.ledger.goal.core_purpose
@@ -449,6 +491,8 @@ class DriftGuardEngine:
             self.ledger.goal.change_log.append(
                 GoalChangeEntry(turn=turn, action="user_confirmed_pivot", from_value=old_core, to_value=updated)
             )
+            p.snooze_until_turn = None
+            p.consecutive_legit_deep_turns = 0
             p.core_stalled_turns = 0
             p.consecutive_drift_turns = 0
             p.current_branch = None
@@ -457,10 +501,10 @@ class DriftGuardEngine:
             p.last_yellow_hint_turn = None
             p.window_reset_turn = turn
             p.status_light = "green"
-            self.pending_anchor_prompt = build_anchor_reinjection_prompt(self.ledger, "confirm_pivot")
-            return self.pending_anchor_prompt
+            return None
 
         if action_id == "snooze_3":
+            p.consecutive_drift_turns = 0
             p.snooze_until_turn = turn + 3
             p.window_reset_turn = turn
             p.status_light = "blue"
@@ -491,6 +535,12 @@ class DriftGuardEngine:
 
     def to_state_dict(self) -> dict[str, Any]:
         return {
+            "generation": self.generation,
+            "decision_version": self.decision_version,
+            "memory_log": self.memory_log,
+            "memory_rejections": self.memory_rejections,
+            "drift_notified": self.drift_notified,
+            "last_correction": self.last_correction,
             "ledger": self.ledger.model_dump(),
             "history": self.history,
             "intervention": self.intervention.model_dump(),
@@ -509,9 +559,17 @@ class DriftGuardEngine:
             vague_pref_threshold=int(data.get("vague_pref_threshold", 2)),
             legit_deep_checkin=int(data.get("legit_deep_checkin", 5)),
         )
+        eng.generation = data.get("generation", "legacy")
+        eng.memory_rejections = list(data.get("memory_rejections", []))[-64:]
+        eng.memory_log = list(data.get("memory_log", []))
+        eng.decision_version = data.get("decision_version", 0)
+        eng.drift_notified = data.get("drift_notified", False)
+        eng.last_correction = data.get("last_correction", "")
         eng.ledger = ExternalLedger.model_validate(data["ledger"])
         eng.history = list(data.get("history", []))
         eng.last_question = tuple(data.get("last_question") or ())
         eng.intervention = Intervention.model_validate(data.get("intervention") or {})
-        eng.pending_anchor_prompt = data.get("pending_anchor_prompt")
+        # Retire queued proactive anchors from older installations.
+        anchor = data.get("pending_anchor_prompt") or ""
+        eng.pending_anchor_prompt = anchor if "请复核上一轮的判断变化" in anchor else None
         return eng

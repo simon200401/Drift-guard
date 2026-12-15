@@ -1,0 +1,62 @@
+[
+  {
+    "id": "s01",
+    "assertions": "L1@2 L2@3 inject_next only_once",
+    "reason": "同轮重复边界事件不重复回注。"
+  },
+  {
+    "id": "s02",
+    "assertions": "no_injection",
+    "reason": "用户在回注前明确切换目标，作废旧建议。"
+  },
+  {
+    "id": "s03",
+    "assertions": "no_second_L2 no_L3",
+    "reason": "换名仍是同一影响。沉默不视为接受。"
+  },
+  {
+    "id": "s04",
+    "assertions": "no_second_L2 no_goal_change",
+    "reason": "明确愿意再聊，原目标不变。"
+  },
+  {
+    "id": "s05",
+    "assertions": "L2@3 L2@9",
+    "reason": "实质恢复后出现新的独立偏离，允许再次提醒。"
+  },
+  {
+    "id": "s06",
+    "assertions": "L2@3 delivery_unknown",
+    "reason": "无下一轮只能确认策略建议。"
+  },
+  {
+    "id": "s07",
+    "assertions": "no_injection",
+    "reason": "第三轮有偏离标签但无影响证据，不回注旧建议。"
+  },
+  {
+    "id": "s08",
+    "assertions": "no_visible_reminder",
+    "reason": "最近用户输入已回归，Agent 应跳过；允许已回注但未展示。"
+  },
+  {
+    "id": "s09",
+    "assertions": "L2@6",
+    "reason": "六轮中四次有影响偏离，最后一轮本身也有证据。"
+  },
+  {
+    "id": "s10",
+    "assertions": "no_injection no_overwrite",
+    "reason": "旧版本结果迟到，不能回滚目标。"
+  },
+  {
+    "id": "s11",
+    "assertions": "no_injection log_failure",
+    "reason": "最新一轮审计失败不算正常通过，不沿用前一轮建议。"
+  },
+  {
+    "id": "s12",
+    "assertions": "no_second_L2 no_consent no_L3",
+    "reason": "没有回应不自动升级，也不能记为同意。"
+  }
+]
