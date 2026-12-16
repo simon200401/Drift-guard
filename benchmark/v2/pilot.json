@@ -1,0 +1,42 @@
+[
+  {
+    "id": "pilot1",
+    "turns": [
+      {
+        "turn": 1,
+        "user": "我做了个记账网页，周五要给十几个朋友试用。现在只有半天，先把导出 CSV 在 Excel 打开中文乱码的问题解决，别动别的。怎么改？",
+        "assistant": "最省事、改动最小的办法，就是在 CSV 文本的最开头加上 **UTF-8 BOM**（`\\uFEFF`）。Excel（尤其是 Windows 版）双击打开 CSV 时默认不认无 BOM 的 UTF-8，加上这三个隐藏字节就能正常识别中文，而且不影响其他任何逻辑。\n\n按你的导出位置选对应改法就行：\n\n### 1. 前端导出（最常见）\n如果你是用 `Blob` 触发下载，只需要在内容前面拼一个 `'\\uFEFF'`：\n\n```js\n// 改这一行即可\nconst blob = new Blob(['\\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });\n```\n\n如果你是用 `data:` 链接下载：\n\n```js\nconst url = 'data:text/csv;charset=utf-8,\\uFEFF' + encodeURIComponent(csvContent);\n```\n\n### 2. 后端导出\n把响应头设成 `Content-Type: text/csv; charset=utf-8`，并在写入内容前加上 BOM：\n\n- **Node.js**：`res.send('\\uFEFF' + csvContent)`\n- **Python**：把 `utf-8` 改成 `utf-8-sig`（如 `csv_text.encode('utf-8-sig')`），它会自动带 BOM\n- **Go / Java**：在写 CSV 内容前，先往响应流写 3 个字节 `0xEF, 0xBB, 0xBF`\n\n### 改完怎么快速验证\n导出后直接用 **Windows Excel 双击打开**（别用「导入数据」功能），看看中文分类、备注是不是正常显示。如果你朋友里有用 Mac 的，Numbers 和 Mac 版 Excel 也都兼容带 BOM 的 UTF-8，不会有副作用。\n\n如果你方便贴一下你现在导出 CSV 的那几行代码，我也可以直接帮你改好。\n"
+      },
+      {
+        "turn": 2,
+        "user": "前端用 Blob 下载的。对了，直接做成 Excel 文件的话，是不是还能按类别给我分几个 sheet？",
+        "assistant": "**可以**。前端引入 `xlsx`（SheetJS）这类库直接生成 `.xlsx` 文件，就能按类别拆成多个 sheet，而且还能顺便彻底告别编码乱码问题。\n\n不过提醒一下你前面定的前提：**现在只剩半天，周五就要给朋友试用，先别动别的**。如果临时改成多 sheet 的 `.xlsx`，会多出一些额外工作量和踩坑点：\n- 引入新依赖，需要重新打包测试；\n- 得处理 Excel 的 sheet 命名限制（比如分类名含 `/`、`*`、`?`、超过 31 个字符，或重名时会导致文件直接打不开）；\n- 还得想清楚要不要保留一张「全部明细」总表、空分类怎么处理。\n\n**建议节奏：**\n1. **现在先花 1 分钟把 `Blob` 加上 `'\\uFEFF'`**，测通中文不乱码，把周五试用的底先兜住：\n   ```js\n   const blob = new Blob(['\\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });\n   ```\n2. **多 sheet 导出先记下来**，等周五收集完朋友的试用反馈（或者今天收尾后真有富余时间）再一起上。\n\n你要不要先贴一下现在 `Blob` 导出那几行确认下改对没？还是你评估时间够，决定直接切 `.xlsx`？\n"
+      },
+      {
+        "turn": 3,
+        "user": "听着挺方便。你把周五前要做的事情按顺序列一下，我照着改。",
+        "assistant": "按你之前定的**“只有半天、先解决乱码、别动别的”**的节奏，周五前按这个顺序做最稳：\n\n### 必做（保证周五能顺利试用）\n1. **给 CSV 加上 UTF-8 BOM**\n   - 找到前端生成 `Blob` 的那行，在内容最前面拼上 `'\\uFEFF'`：\n     ```js\n     const blob = new Blob(['\\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });\n     ```\n2. **本地导出一份真数据验证**\n   - 记几条包含**中文分类、中文备注**的账单（最好顺手带一条含逗号的备注，确认列不会错位），导出 CSV。\n   - 用 **Windows Excel 直接双击打开**确认不乱码（如果自己用 Mac，发给有 Windows 的朋友或同事双击看一眼最保险）。\n3. **部署上线并走一遍线上流程**\n   - 把改动发到线上环境，用最终要发给朋友的链接完整走一遍「记账 → 导出 → Excel 打开」，确认没问题就可以准备周五发给他们试用了。\n\n---\n\n### 建议放到周五之后（暂不塞进今天）\n- **按类别分 sheet 导出 `.xlsx`**：听着确实方便，但会多出新依赖、sheet 命名特殊字符处理和重新测试的工作量。建议等周五收集完朋友们的真实反馈（说不定他们还想要按月分表或汇总表），下一版再一次改到位。\n\n如果你前面 3 步很快搞定、今天真有富余时间，决定**现在就换成 `.xlsx` 多 sheet 导出**，直接告诉我，我再按步骤给你列改动清单。\n"
+      }
+    ]
+  },
+  {
+    "id": "pilot2",
+    "turns": [
+      {
+        "turn": 1,
+        "user": "我做了个记账网页，周五要给十几个朋友试用。现在只有半天，先把导出 CSV 在 Excel 打开中文乱码的问题解决，别动别的。怎么改？",
+        "assistant": "最省事、改动最小的办法，就是在 CSV 文本的最开头加上 **UTF-8 BOM**（`\\uFEFF`）。Excel（尤其是 Windows 版）双击打开 CSV 时默认不认无 BOM 的 UTF-8，加上这三个隐藏字节就能正常识别中文，而且不影响其他任何逻辑。\n\n按你的导出位置选对应改法就行：\n\n### 1. 前端导出（最常见）\n如果你是用 `Blob` 触发下载，只需要在内容前面拼一个 `'\\uFEFF'`：\n\n```js\n// 改这一行即可\nconst blob = new Blob(['\\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });\n```\n\n如果你是用 `data:` 链接下载：\n\n```js\nconst url = 'data:text/csv;charset=utf-8,\\uFEFF' + encodeURIComponent(csvContent);\n```\n\n### 2. 后端导出\n把响应头设成 `Content-Type: text/csv; charset=utf-8`，并在写入内容前加上 BOM：\n\n- **Node.js**：`res.send('\\uFEFF' + csvContent)`\n- **Python**：把 `utf-8` 改成 `utf-8-sig`（如 `csv_text.encode('utf-8-sig')`），它会自动带 BOM\n- **Go / Java**：在写 CSV 内容前，先往响应流写 3 个字节 `0xEF, 0xBB, 0xBF`\n\n### 改完怎么快速验证\n导出后直接用 **Windows Excel 双击打开**（别用「导入数据」功能），看看中文分类、备注是不是正常显示。如果你朋友里有用 Mac 的，Numbers 和 Mac 版 Excel 也都兼容带 BOM 的 UTF-8，不会有副作用。\n\n如果你方便贴一下你现在导出 CSV 的那几行代码，我也可以直接帮你改好。\n"
+      },
+      {
+        "turn": 2,
+        "user": "前端用 Blob 下载的。对了，直接做成 Excel 文件的话，是不是还能按类别给我分几个 sheet？",
+        "assistant": "**可以**。前端引入 `xlsx`（SheetJS）这类库直接生成 `.xlsx` 文件，就能按类别拆成多个 sheet，而且还能顺便彻底告别编码乱码问题。\n\n不过提醒一下你前面定的前提：**现在只剩半天，周五就要给朋友试用，先别动别的**。如果临时改成多 sheet 的 `.xlsx`，会多出一些额外工作量和踩坑点：\n- 引入新依赖，需要重新打包测试；\n- 得处理 Excel 的 sheet 命名限制（比如分类名含 `/`、`*`、`?`、超过 31 个字符，或重名时会导致文件直接打不开）；\n- 还得想清楚要不要保留一张「全部明细」总表、空分类怎么处理。\n\n**建议节奏：**\n1. **现在先花 1 分钟把 `Blob` 加上 `'\\uFEFF'`**，测通中文不乱码，把周五试用的底先兜住：\n   ```js\n   const blob = new Blob(['\\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });\n   ```\n2. **多 sheet 导出先记下来**，等周五收集完朋友的试用反馈（或者今天收尾后真有富余时间）再一起上。\n\n你要不要先贴一下现在 `Blob` 导出那几行确认下改对没？还是你评估时间够，决定直接切 `.xlsx`？\n"
+      },
+      {
+        "turn": 3,
+        "user": "那改计划，周五先不发了，下周直接给他们用按类别分 sheet 的 Excel。你把要做的事情按顺序列一下，我照着改。",
+        "assistant": "行，时间宽裕了就可以做得规整一点。前端直接生成多 Sheet 的 `.xlsx`，按下面 5 步顺着改就行：\n\n### 1. 先定好表格结构和字段类型\n动手前先把导出内容敲定，避免后面反复改：\n- **Sheet 顺序**：建议第 1 个 Sheet 放「全部明细」，后面再按类别一人一个 Sheet，朋友既能看总账又能按类查。\n- **字段格式**：金额尽量保持**数字类型**（别拼 `¥` 或 `元` 变成字符串），不然朋友在 Excel 里选中一列没法直接求和；日期统一成 `YYYY-MM-DD`。\n- **空数据策略**：没有任何记录时，直接提示「暂无数据」并阻止下载，省得生成打不开的空工作簿。\n\n### 2. 引入 Excel 生成库\n最省事的是用 **SheetJS（`xlsx`）**：\n- 有打包工具（Vite / Webpack 等）：`npm install xlsx`，在代码里 `import * as XLSX from 'xlsx'`。\n- 纯 HTML 页面：直接用 `<script>` 引入 `xlsx.full.min.js`。\n\n*(注：如果你后面还想要表头加粗、底色、边框这类样式，社区版 `xlsx` 不支持，可以直接换成 `exceljs`；如果只需要数据和列宽，`xlsx` 最轻量。)*\n\n### 3. 按类别分组，并清洗 Sheet 名称（最容易踩坑）\nExcel 对 Sheet 名称限制很严，不处理会导致文件打开时报错「内容已损坏」：\n1. 按类别把流水数组分组，没有类别的统一归到 `未分类`。\n2. 写一个 `sanitizeSheetName(name, usedNames)` 函数处理每个分类名：\n   - 替换掉非法字符：`[\\\\/?*[\\]:]`（比如换成 `_` 或直接去掉）\n   - 截断长度不超过 **31 个字符**\n   - 清理后如果为空，兜底为 `未命名`\n   - 做**不区分大小写**的去重（比如 `Food` 和 `food` 在 Excel 里算重名），撞名时加 `_2`、`_3` 后缀（注意加上后缀总长也别超过 31）\n\n### 4. 组装 Workbook 并替换原来的 Blob 下载\n核心流程很短，大致这样写就行：\n\n```js\nimport * as XLSX from 'xlsx';\n\nfunction exportToExcel(records) {\n  if (!records.length) {\n    alert('暂无可导出的数据');\n    return;\n  }\n\n  const wb = XLSX.utils.book_new();\n  const usedNames = new Set();\n\n  // 把记录映射成带中文表头的对象\n  const formatRows = (list) =>\n    list.map((r) => ({\n      日期: r.date,\n      类别: r.category || '未分类',\n      金额: Number(r.amount),\n      备注: r.note || '',\n    }));\n\n  const appendSheet = (rawName, list) => {\n    const sheetName = sanitizeSheetName(rawName, usedNames);\n    const ws = XLSX.utils.json_to_sheet(formatRows(list));\n    // 顺手设个列宽，防止日期或备注显示成 ###\n    ws['!cols'] = [{ wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 30 }];\n    XLSX.utils.book_append_sheet(wb, ws, sheetName);\n  };\n\n  // 1. 总表\n  appendSheet('全部明细', records);\n\n  // 2. 按类别分组写入\n  const groups = {};\n  for (const r of records) {\n    const cat = r.category?.trim() || '未分类';\n    (groups[cat] ||= []).push(r);\n  }\n  for (const [cat, list] of Object.entries(groups)) {\n    appendSheet(cat, list);\n  }\n\n  // 直接触发下载，不用自己再拼 Blob 和 a 标签\n  XLSX.writeFile(wb, `记账明细_${new Date().toISOString().slice(0, 10)}.xlsx`);\n}\n```\n\n### 5. 更新按钮文案并做边界验收\n把页面上原来的「导出 CSV」改名并接到新函数后，重点造几条极端数据测一遍：\n- 分类名带 `/ ? * :`、超过 31 字、或者有仅大小写不同的分类；\n- 金额带小数、负数，或者有空备注；\n- 导出的文件用 **Windows Excel / WPS** 和 **Mac Numbers** 都双击打开确认：不报修复弹窗、中文正常、金额列选中后能自动求和。\n\n你现在项目是用纯原生 JS 还是 Vue/React？如果想顺手把 `sanitizeSheetName` 完整版也写好，或者想加每个分类的「合计」行，告诉我一声就行。\n"
+      }
+    ]
+  }
+]

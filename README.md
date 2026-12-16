@@ -74,6 +74,14 @@ python3 install.py --target antigravity --with-hooks
 
 ## 离线检测效果
 
+### 多轮对照 · Gemini 4 Neon Medium
+
+在 10 组中文合成对话中，5 段需要纠偏的对话均触发了相关建议，14 段应静默的对话中有 11 段保持静默。主要误判出现在用户主动探索支线时。另有 1 段授权边界存在争议，单独复核。
+
+[逐组结果与误判案例](eval/reports/neon_medium_20261216/README.md) · [100 轮判定明细](eval/reports/neon_medium_20261216/turns.csv)
+
+### Golden Eval v1.0 · 按偏移片段和轮次统计
+
 [评测批次 codex_6_2_low](eval/reports/codex_6_2_low/summary.json) 覆盖 [18 段中文合成对话，共 286 轮](benchmark/golden_eval_v1.json)。
 
 | 检查项 | 检出 | 误报 |
