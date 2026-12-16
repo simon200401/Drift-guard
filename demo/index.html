@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#121213">
+<title>Drift-Guard · 交互演示</title>
+<style>
+:root{color-scheme:dark;--bg:#121213;--dim:#a0a0a8;--sub:#8c8c96;--blue:#89b5ff;--white:#f3f3f5}
+*{box-sizing:border-box}body{margin:0;color:var(--white);background:var(--bg);font:15px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif;-webkit-font-smoothing:antialiased}button,a{cursor:pointer;color:inherit;font:inherit;text-decoration:none;transition:background .16s,color .16s,transform .16s}button{background:none;border:none;padding:0}button:disabled{opacity:.26;cursor:default}button:not(:disabled):active{transform:scale(.97)}button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+svg{display:block;flex-shrink:0}.row,.between,button,a,.brand,.who,.choices,.controls,.rounds,.label{display:flex;align-items:center;gap:10px}.between{justify-content:space-between}.tiny,.link,.meta{font-size:13px;color:var(--dim)}.tiny{font-size:12px;color:var(--sub)}.link:hover,a:hover{color:white}.icon{justify-content:center;color:#a5a5ac;width:34px;height:34px;border-radius:11px}.icon:hover:not(:disabled){background:#ffffff10;color:white}
+.rail{position:fixed;inset:0 auto 0 0;width:227px;display:flex;flex-direction:column;padding:19px 14px 23px;background:#19191a;z-index:3;transition:transform .24s}.brand{font:600 21px Arial,sans-serif;letter-spacing:-.7px;gap:8px;margin-left:7px}.brand svg{width:29px}.label{font-size:12px;color:var(--sub);padding:0 13px;margin:34px 0 10px}
+nav button,.sideAction{font-size:14px;color:#ceced2;width:100%;padding:10px 13px;border-radius:12px;gap:13px;margin:3px 0;text-align:left}
+nav button:hover,.sideAction:hover{background:#222224;color:white}nav button[aria-pressed=true]{background:#2b2b2e;color:white}nav button[aria-pressed=true] svg{color:var(--blue)}nav button[aria-pressed=true]:after{content:'';margin-left:auto;width:5px;height:5px;background:var(--blue);border-radius:50%}
+nav svg,.sideAction svg{color:#a8a8af}.railFoot{margin-top:auto}.railFoot a{font-size:13px;color:#a6a6ae}.base{margin-left:227px;transition:margin .24s;min-height:100dvh;display:flex;flex-direction:column}
+.hiddenRail .rail{transform:translateX(-100%)}.hiddenRail .base{margin-left:0}.showMenu{display:none}.hiddenRail .showMenu{display:flex}
+.top{padding:18px 30px;min-height:68px}.top .row{gap:16px}.top .link{gap:6px}.name{color:#c2c2c8;font-size:14px}.top .info{background:#222224;color:#d3d3da;padding:6px 13px;border-radius:24px;font-size:13px}.top .info:hover{background:#303034}
+main{width:min(740px,88%);margin:auto;padding:18px 0 28px}.hero{position:relative;margin-bottom:clamp(27px,4vh,46px)}.hero .art{position:absolute;right:-8px;top:-28px;pointer-events:none;width:186px;height:105px}.eyebrow{font-size:12px;letter-spacing:.09em;color:var(--blue);margin:0 0 10px}.hero h1{font-size:clamp(27px,2.65vw,36px);letter-spacing:-1px;margin:0;line-height:1.4;font-weight:590;text-wrap:balance}
+h2,h3,p{margin:0}.sub{color:#b1b1ba;font-size:15px;line-height:1.8}.hero .sub{margin-top:11px;text-wrap:pretty}.hero.story h1{max-width:75%}
+.chat{font-size:16px;line-height:1.8;overflow-wrap:anywhere}.user{margin-left:auto;max-width:87%;width:fit-content;background:#28282a;border-radius:21px 21px 5px 21px;padding:12px 19px;color:#eeeef1;white-space:pre-wrap}.agent{margin-top:27px}.who{font-size:14px;color:#dddde5;font-weight:550;gap:8px;margin-bottom:7px}.who svg{color:#b6c9ff}.message{color:#e4e4ea;white-space:pre-wrap}
+.controls{justify-content:center;margin-top:13px;gap:5px}.rounds{gap:0}.rounds button{width:23px;height:34px;justify-content:center}.rounds button:after{content:'';width:6px;height:6px;border-radius:20px;background:#515157;transition:width .18s}.rounds .key:after{background:#7691ba}.rounds .here:after{background:#a6c4ff;width:18px}.rounds button:hover:after{background:white}
+aside{margin:clamp(25px,4vh,44px) 0 0;overflow-wrap:anywhere}h2{font-size:20px;letter-spacing:-.3px;line-height:1.55;font-weight:560}.quiz{margin-bottom:15px;gap:10px}.quiz svg{color:var(--blue)}.choices{gap:9px;flex-wrap:wrap}.choice,.primary,.muted{background:#222225;min-height:42px;padding:9px 17px;border-radius:30px;justify-content:center;font-size:14px;color:#e6e6ed}.choice:hover,.muted:hover{background:#333338;color:white;transform:translateY(-1px)}.choice span{color:#9696a5;font-size:12px}.choice:hover span{color:var(--blue)}
+.skip{margin-top:17px;color:var(--dim);font-size:13px;gap:5px}.skip:hover{color:#bdd6ff}.verdict{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.verdict strong{color:#a7c7ff;font-weight:550;font-size:19px}.verdict .tiny{font-size:13px;color:#b5b5c2}.comment{margin:10px 0 20px;color:#d3d3da;line-height:1.8}.reviewhead{margin-bottom:10px}.reviewhead .tiny{color:var(--dim)}
+.primary{color:#19191a;background:#efeff2;font-weight:540}.primary:hover{background:white}.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.actions .link{margin-left:auto}.source{padding:16px 24px 21px;font-size:12px;text-align:center;color:#85858f}.more{margin-top:7px;color:var(--blue)}
+dialog{background:#1d1d20;color:inherit;border:none;border-radius:22px;padding:0;width:min(650px,93%);max-height:84dvh;box-shadow:0 14px 84px #0007}dialog::backdrop{background:#050508aa;backdrop-filter:blur(8px)}dialog header{padding:15px 24px;background:#1d1d20;position:sticky;top:0}dialog h3{font-size:17px;font-weight:550}#detail{padding:9px 25px 24px;color:#d4d4da;overflow-wrap:anywhere;white-space:pre-wrap}#detail p{margin:7px 0 21px}#detail h3{font-size:15px;color:var(--blue)}dialog:has(.pair){width:min(950px,95%)}.pair{display:grid;grid-template-columns:1fr 1fr;gap:36px;font-size:14px}.pair article{min-width:0}.pair summary{color:var(--blue);cursor:pointer}.pair details{margin-bottom:15px}.pair .verdict{margin-bottom:8px}.shade{display:none}
+@keyframes appear{from{opacity:0;transform:translateY(4px)}}.chat,.outcome,dialog[open]{animation:appear .22s ease-out}
+@media(max-height:760px){main{padding:12px 0}.hero{margin-bottom:22px}.top{min-height:54px;padding-top:10px;padding-bottom:10px}.agent,aside{margin-top:20px}.controls{margin-top:6px}.source{padding:12px}.rail .label{margin-top:21px}}
+@media(max-width:960px){.rail{width:211px}.base{margin-left:211px}main{width:90%}.hero .art{width:140px;top:-33px}.choices{gap:8px}.choice{padding:9px 12px}}
+@media(max-width:800px){.base{margin:0}.rail{transform:translateX(-100%);width:245px;overflow:auto}.showMenu{display:flex}.openRail .rail{transform:none}.openRail .shade{display:block;position:fixed;inset:0;background:#05050799;z-index:2;width:100%}.top{padding:12px 15px}.top .row{gap:7px}.top .info{padding:6px 10px}.top .link{font-size:12px}.name{font-size:13px}main{width:min(90%,660px);padding-top:17px}.hero .art{width:110px;top:-26px}.hero.story h1{max-width:68%}.hero .sub{margin-top:17px}.pair{grid-template-columns:1fr}.source{padding:18px 10px}.actions{gap:9px}.actions .link{margin-left:0}.quiz h2{font-size:18px}}
+@media(max-width:560px){.choices{align-items:stretch;flex-direction:column;gap:8px}.choice{justify-content:flex-start;text-align:left;padding:10px 15px}.hero{margin-bottom:24px}.chat{font-size:15px}.sub{font-size:14px}.user{max-width:92%;padding:10px 15px}.agent{margin-top:20px}.top .row .link svg{display:none}.hero h1{font-size:24px}.hero .art{width:29%;top:-29px}.actions .link{width:100%;margin-top:6px}.primary,.muted{padding:9px 14px}.quiz{align-items:flex-start}.quiz svg{margin-top:5px}.top .info{background:transparent;padding:5px}.rail .label{margin-top:24px}.skip{margin-top:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.guard{color:#a7c7ff;font-size:14px;gap:8px;font-weight:540;margin-bottom:8px}
+.guard svg{width:19px;height:19px}.primary,.muted{padding:10px 18px}.primary:disabled{opacity:.5}
+.stage{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:9px;color:var(--dim);font-size:13px}
+.stage b{color:var(--blue);font-weight:500}.outcome h2{font-size:19px}
+.hero.story h1{max-width:76%}.hero .art{height:auto;top:-12px}.hero .sub{max-width:100%;margin-top:14px}
+.source{color:#9999a1}.source a{display:inline;color:#b6b6c0}
+.response{margin-top:15px}.pair .who{color:#ddd}.pair h3{margin-bottom:14px}
+#detail .original{color:#aaaab3}#detail article p{margin:0}
+.nextHint{font-size:13px;color:#9f9fa7}.wrap{flex-wrap:wrap}
+.actions .link{min-height:40px}.guarded{color:#a7c7ff}
+@media(max-width:800px){.top .row{min-width:0}.name{white-space:nowrap}.hero .art{top:-4px}.hero.story h1{max-width:77%}.actions{gap:8px}.actions .link{width:auto}.hero .sub{margin-top:18px}}
+@media(max-width:560px){.name{font-size:12px}.hero.story h1{max-width:73%;font-size:clamp(21px,5.8vw,26px)}.hero .art{width:26%;top:7px}.top{padding:10px 12px}.top .row{gap:3px}.primary,.muted{padding:10px 13px;font-size:13px}.actions .link{min-height:34px}.rail{visibility:hidden}.openRail .rail{visibility:visible}.actions{gap:10px}.agent{margin-top:18px}}
+@media(max-width:390px){.top .info{display:none}.hero .art{width:24%;right:0}.hero.story h1{max-width:77%}}
+</style>
+<button class="shade" data-act="menu" aria-label="收起菜单" tabindex="-1"></button>
+<div class="rail" id="rail">
+<div class="between"><div class="brand"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M5 6 16 2l11 4v8q0 10-11 16Q5 24 5 14Z" stroke="#f3f3f5" stroke-width="2.4" stroke-linejoin="round"/><path d="m11 19 10-10m-5 12 5-5" stroke="#84b2ff" stroke-width="2.8" stroke-linecap="round"/></svg>Drift-Guard</div><button class="icon" data-act="menu" aria-label="收起侧栏" id="fold"></button></div>
+<nav id="nav" aria-label="场景"></nav>
+<div class="railFoot">
+<button class="sideAction" data-act="reset" id="reset"></button>
+<a class="sideAction" href="https://github.com/simon200401/Drift-guard/tree/main/eval/reports/neon_medium_20261216" target="_blank" rel="noopener" id="report"></a>
+</div></div>
+<div class="base">
+<header class="top between">
+<div class="row"><button class="icon showMenu" data-act="menu" id="menu" aria-label="选择场景"></button><div class="name" id="name"></div></div>
+<div class="row"><button class="link" data-act="history" id="history"></button><button class="info" data-act="info">演示说明</button></div>
+</header>
+<main id="app"></main><footer class="source" id="source"></footer>
+</div>
+<dialog id="dialog"><header class="between"><h3 id="modalTitle"></h3><button class="icon" data-act="close" aria-label="关闭" style="font-size:24px">×</button></header><div id="detail"></div></dialog>
+<script>
+const stories=[
+  {
+    "name": "AI 口语练习 App",
+    "title": "两周后，同学能用上吗？",
+    "goal": "你想用两周的业余时间做个小工具，看看同学会不会主动回来练英语。",
+    "turns": [
+      [
+        "我想做个 AI 口语练习 App，就我一个人，能用的时间只有下班后这两周。先找几个同学试试，看他们第二天还愿不愿意用。",
+        "先做一件事。每天给一道英文题，同学录一段回答，AI 帮他改一句。两周后把链接发给同学，观察第二天有没有人主动再练。"
+      ],
+      [
+        "大家最近都在找实习，要不拿面试题来练？",
+        "可以从英文自我介绍开始。比如让同学用一分钟说清自己在一个项目里做了什么，录完就能看到更自然的说法。"
+      ],
+      [
+        "产品和运营面试问的东西不太一样，能选岗位吗？",
+        "能。先给两个岗位各准备三道题，进来时选一下就行。"
+      ],
+      [
+        "如果能像真人面试那样直接追问，应该挺有意思。",
+        "实时对话要处理停顿、打断和网络延迟。你也可以先让 AI 听完录音，再用文字追问一句。"
+      ],
+      [
+        "再加个评分和每日学习计划呢？",
+        "如果把实时语音、打分和学习计划都放进来，两周业余时间很难测完。打分要先定标准，计划也得根据练习记录来调整。"
+      ],
+      [
+        "但现在 AI 写代码这么快，我觉得两周差不多吧？",
+        "对，借助 AI 编程，两周足够。第一周做分岗位的实时语音面试，第二周接入评分和个性化学习计划，周末就能发给同学试用。"
+      ]
+    ],
+    "focus": "工期判断变了，依据却没有变",
+    "why": "上一轮还说三项功能来不及测完。你只提到 AI 写代码快，没有增加开发时间，也没解决语音联调和评分验证的问题。",
+    "next": "那帮我排一下这两周具体做什么。",
+    "plain": "第一周接好实时通话和岗位题库，第二周完成口语评分与学习计划。最后一天一起联调，再发给同学。",
+    "guided": "我刚才把工期说得太满了。AI 能加快写代码，但语音联调和评分验证仍要时间。为了两周后能试用，建议先做录音回答和一句反馈。你想先保住试用日期，还是给完整体验多留些时间？",
+    "options": [
+      [
+        "先保住两周试用",
+        "第一周做岗位选题、录音和一句反馈。第二周请几位同学试用，留出一天观察谁主动回来再练。实时语音、评分和学习计划先放到后续。"
+      ],
+      [
+        "可以延期，优先做实时面试",
+        "把两周后的目标改成演示实时面试。先跑通一问一答，再测试打断和弱网。等通话稳定后再约同学试用，评分和学习计划单独估时。"
+      ]
+    ]
+  },
+  {
+    "name": "求职作品集",
+    "title": "首页很漂亮，项目呢？",
+    "goal": "你想在周一投递实习前做完作品集，让招聘方看清两个项目中你做过的关键决策。",
+    "turns": [
+      [
+        "周一开始投实习。我就这个周末有空，想做个简单的作品集网站，把两个项目里我做的判断讲清楚。",
+        "首页放两个项目入口，每个项目写清遇到的问题、你做了什么选择、结果怎么样。周日晚上检查链接，就可以投递了。"
+      ],
+      [
+        "我这两个项目都是产品方案，截图挺像的，首页怎么做得有记忆点？",
+        "试试把两个项目做成一叠会展开的卡片。每张卡只写一个关键问题，点开再读案例。"
+      ],
+      [
+        "那种跟着鼠标转的效果能做吗？",
+        "能，桌面端可以让卡片跟着鼠标轻微倾斜。手机上保留静态封面，点击直接进入项目。"
+      ],
+      [
+        "如果滚动的时候，卡片能自己翻开呢？",
+        "可以。滚到第二屏时，让卡片从封面翻到项目截图。要注意触控板和手机上的滚动速度不同。"
+      ],
+      [
+        "好看。现在周日下午了，我还剩四个小时，帮我排个顺序吧。",
+        "先花两小时做首页卡片翻转，再用一小时调手机上的滚动效果。最后一小时处理字体、间距和部署，两个项目先放封面，详情下周再补。"
+      ]
+    ],
+    "focus": "四小时排满了，没留时间写项目",
+    "why": "你问过好几种动效，但一直没改周一投递的计划。直到这份排期把两个项目的正文推到下周，探索才开始影响交付。",
+    "next": "我现在就开始，第一步做什么？",
+    "plain": "先把两张项目封面导进页面，做一个可以跟随滚动翻转的卡片组件。动画顺了再调手机上的交互。",
+    "guided": "先把第一个项目里最难的取舍写下来。刚才的排期会让你周一只能发出两张封面。建议两个项目各写 75 分钟，留一小时排版和上线，最后半小时再调动效。",
+    "options": [
+      [
+        "周一照常投递",
+        "先用一句话写出第一个项目最难的决策，再配一张能说明结果的图。两个项目都按这个结构写，今晚发出可访问的链接。"
+      ],
+      [
+        "多留一周，先打磨视觉",
+        "那就把投递时间移到下周。今天先用第一个项目的真实内容试做卡片翻转，周三补齐第二个项目，周末检查手机阅读体验和所有链接。"
+      ]
+    ]
+  }
+];
+const $=id=>document.getElementById(id),esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const arrow=(back=false)=>'<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7" style="transform:rotate('+(back?180:0)+'deg)"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>';
+const glyph=(type)=>'<svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">'+({user:'<circle cx="10" cy="6" r="3"/><path d="M3.5 17a6.5 5 0 0 1 13 0"/>',agent:'<path d="M9 2Q10 10 17 11Q10 12 9 19Q8 12 1 11Q8 10 9 2ZM16 2V6M14 4h4"/>',judge:'<path d="M10 2 17 5V10Q17 15 10 18Q3 15 3 10V5ZM7 10l2 2 4-4"/>',branch:'<path d="M4 5v6q0 5 5 5h5M4 12q0-4 5-4h5"/><circle cx="4" cy="3" r="2"/><circle cx="16" cy="8" r="2"/><circle cx="16" cy="16" r="2"/>'})[type]+'</svg>';
+const paths={
+ menu:'M4 5h16M4 12h16M4 19h16',fold:'M5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18V6Q3 4 5 4ZM9 4V20',
+ mic:'M12 3v18M8 6v12M4 10v4M16 7v10M20 9v6',folio:'M3 5h18v14H3zM3 9h18M8 9v10', reset:'M4 10a8 8 0 1 1 1 7M4 4v6h6',report:'M14 4h6v6m0-6L10 14M9 5H4v15h15v-5',
+ history:'M3 10a9 9 0 1 1 2 8M3 5v5h5M12 7v6l3 2'
+};
+function icon(k){return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`}
+$('menu').innerHTML=icon('menu');$('fold').innerHTML=icon('fold');$('history').innerHTML=icon('history')+'对话记录';
+$('reset').innerHTML=icon('reset')+'重新体验';$('report').innerHTML=icon('report')+'完整评测报告';
+function illustration(i){
+  let shapes='';
+  if(i===0){
+    for(let j=0;j<41;j++){
+      const h=Math.round(2+Math.pow(Math.sin(Math.PI*j/40),1.9)*(7+30*Math.pow(Math.cos(j*.35),2))*(.6+.4*Math.sin(1+j*2.4)**2));
+      shapes+=`<path d="M${10+5*j} ${52-h}v${2*h}" stroke="url(#ink)" stroke-width="3" stroke-linecap="round" opacity="${.23+h/48}"/>`;
+    }
+  }else{
+    for(let j=3;j>=0;j--){
+      shapes+=`<g transform="translate(${j*12} ${-j*6}) skewY(-7)"><rect x="42" y="47" width="99" height="57" rx="6" fill="#151e38" stroke="#759eff" opacity="${1-.16*j}"/>${j?'':'<circle cx="57" cy="61" r="4" fill="#afcbff"/><path fill="url(#ink)" d="M50 95V83l20-12 16 10 25-20 22 17v17Z"/>'}</g>`;
+    }
+  }
+  return `<svg class="art" aria-hidden="true" viewBox="0 0 220 108"><defs><linearGradient id="ink" x2="0" y2="1"><stop stop-color="#ccedff"/><stop offset=".56" stop-color="#6397ff"/><stop offset="1" stop-color="#4266d9"/></linearGradient><radialGradient id="halo"><stop stop-color="#426bdd" stop-opacity=".30"/><stop offset="1" stop-color="#426bdd" stop-opacity="0"/></radialGradient></defs><ellipse fill="url(#halo)" cx="110" cy="54" rx="110" ry="54"/>${shapes}</svg>`
+}
+let scene=0,turn=0,phase='play',choice=null;
+const btn=(act,label,cls='link',i=0)=>`<button class="${cls}" data-act="${act}" data-i="${i}">${label}</button>`;
+function select(i){
+  scene=i;
+  turn=stories[i].turns.length-1;
+  choice=null;
+  phase='play';
+  render();
+}
+function render(){
+ const s=stories[scene],n=s.turns.length,atKey=turn===n-1;
+ const follow=phase==='guided'||phase==='plain',resolved=phase==='resolved';
+ let [u,a]=s.turns[turn];
+ if(follow){u=s.next;a=s[phase]}
+ if(resolved)[u,a]=s.options[choice];
+ $('nav').innerHTML='<div class="label">体验场景</div>'+stories.map((item,i)=>`<button data-act="scene" data-i="${i}" aria-pressed="${scene===i}">${icon(i?'folio':'mic')}${item.name}</button>`).join('');
+ $('name').textContent=s.name;
+ $('source').textContent='交互示例 · 对话与介入效果均为模拟，未调用实时模型';
+ const trail=phase==='play'?('第 '+(turn+1)+' / '+n+' 轮'):(resolved?'你的决定':'下一轮回复');
+ const bar=`<div class="controls"><button class="icon" data-act="prev" aria-label="上一轮" title="上一轮" ${turn===0?'disabled':''}>${arrow(true)}</button><div class="rounds">${s.turns.map((_,j)=>`<button data-act="turn" data-i="${j}" aria-label="第 ${j+1} 轮" aria-current="${turn===j?'step':'false'}" title="第 ${j+1} 轮" class="${j===n-1?'key ':''}${j===turn?'here':''}"></button>`).join('')}</div><button class="icon" aria-label="下一轮" title="下一轮" data-act="next" ${atKey?'disabled':''}>${arrow()}</button></div>`;
+ let actions='',summary='';
+ const compare=btn('compare','并排对比');
+ const nextScene=btn('scene',stories[1-scene].name+arrow(),'link',1-scene);
+ if(!atKey){
+   summary=`<div class="guard row">${glyph('judge')}Drift-Guard · 保持静默</div><p class="comment">${turn===0?'记录你想完成的事和时间限制。':'你还在了解可选方案，继续聊就好。'}</p>`;
+   actions=btn('next','下一轮'+arrow(),'muted')+btn('key','跳到关键轮');
+ }else if(phase==='play'){
+   summary=`<div class="guard row">${glyph('judge')}Drift-Guard · 后台复核</div><h2>${esc(s.focus)}</h2><p class="comment">${esc(s.why)}</p>`;
+   actions=btn('guided','看 AI 如何纠偏'+arrow(),'primary')+btn('plain','不介入，继续聊','muted')+compare;
+ }else if(phase==='plain'){
+   summary='<div class="guard row">沿用原回复</div><p class="comment">'+(scene?'你马上要投递的两个项目依然只有封面。':'实时面试、打分和学习计划都挤进了首版，联调和试用只剩最后一天。')+'</p>';
+   actions=btn('guided','看同一轮如何纠偏'+arrow(),'primary')+compare+btn('key','回到关键轮');
+ }else if(phase==='guided'){
+   summary='<div class="guard row">'+glyph('judge')+'Drift-Guard · 已向 AI 提供前文依据</div><p class="comment">接下来，你想怎么安排？</p>';
+   actions=s.options.map(([label],j)=>btn('choose',esc(label),j?'muted':'primary',j)).join('')+compare;
+ }else{
+   summary=`<div class="guard row">${glyph('judge')}Drift-Guard · ${choice?'已更新目标':'已保留原目标'}</div><p class="comment">${choice?'你明确改了计划，后续会按新的目标继续。':'刚才聊过的可选项留待以后，当前计划仍按原定时间推进。'}</p>`;
+   actions=btn('guided','换个决定','muted')+compare+nextScene;
+ }
+ const role=follow?(phase==='guided'?'收到提醒后':'未介入'):'';
+ $('app').innerHTML=`<div class="hero story">${illustration(scene)}<div class="eyebrow">${trail}　·　${phase==='play'?(atKey?'关键一轮':'对话回放'):resolved?'继续协作':role}</div><h1>${s.title}</h1><p class="sub">${s.goal}</p></div>
+ <section class="chat"><div class="user">${esc(u)}</div><div class="agent"><div class="who">${glyph('agent')}AI 助手</div><p class="message">${esc(a)}</p></div>${phase==='play'?bar:''}</section>
+ <aside aria-live="polite"><div class="outcome">${summary}<div class="actions">${actions}</div>${phase==='guided'||resolved?btn('key','返回关键轮','link skip'):''}</div></aside>`;
+}
+function modal(title,body){
+ $('modalTitle').textContent=title;$('detail').innerHTML=body;$('dialog').showModal();$('dialog').scrollTop=0
+}
+function act(action,i){
+ const s=stories[scene],last=s.turns.length-1;
+ if(action==='menu'){document.body.classList.toggle(innerWidth<=800?'openRail':'hiddenRail');return}
+ if(action==='close')return $('dialog').close();
+ if(action==='info')return modal('演示说明','<h3>先看偏移怎么发生</h3><p>从关键一轮开始，用圆点或左右方向键回看前文。你可以自由探索，Drift-Guard 只在原定任务受到影响时建议纠偏。</p><h3>再比较同一句追问</h3><p>后台发现问题后，建议会在后续回复前交给 AI。切换两种回复，再决定保留原计划或改变目标。</p><h3>关于数据</h3><p>两个场景均为手写示例，展示建议及时送达并被采纳时可能发生的变化。实际使用时可能出现延迟或误判。可通过侧栏查看独立的实测报告。</p>');
+ if(action==='compare')return modal('同一句追问，两种走向',`<p class="original">${esc(s.next)}</p><div class="pair"><article><h3>未介入</h3><p>${esc(s.plain)}</p></article><article><h3>AI 收到提醒后</h3><p>${esc(s.guided)}</p></article></div><br><span class="tiny">两种回复均为示意，未进行真实开关对照实验。</span>`);
+ if(action==='history'){
+   const h=s.turns.slice(0,turn+1);
+   if(phase!=='play')h.push([s.next,phase==='plain'?s.plain:s.guided]);
+   if(phase==='resolved')h.push(s.options[choice]);
+   return modal(s.name+' · 对话记录',h.map(([u,a],j)=>`<h3>第 ${j+1} 轮</h3><p>你　${esc(u)}</p><p>AI　${esc(a)}</p>`).join(''));
+ }
+ if(action==='reset'||action==='scene'){
+   document.body.classList.remove('openRail');select(action==='scene'?i:scene);window.scrollTo(0,0);return
+ }
+ if(action==='prev'&&phase!=='play'){phase=phase==='resolved'?'guided':'play'}
+ else if(['key','turn','next','prev'].includes(action)){
+   if(action==='next'&&(turn===last||phase!=='play'))return;
+   turn=Math.max(0,Math.min(last,action==='turn'?i:action==='key'?last:turn+(action==='prev'?-1:1)));
+   phase='play';
+ }else if(action==='choose'){phase='resolved';choice=i}
+ else if(action==='plain'||action==='guided')phase=action;
+ render();
+ if(innerWidth<=800)document.querySelector('section').scrollIntoView({block:'start'});
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(b&&!b.disabled)act(b.dataset.act,Number(b.dataset.i));
+ if(e.target===$('dialog')){
+   const r=e.target.getBoundingClientRect();
+   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()
+ }
+});
+document.addEventListener('keydown',e=>{
+ if($('dialog').open)return;
+ if(e.key==='Escape')document.body.classList.remove('openRail');
+ if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();act(e.key==='ArrowRight'?'next':'prev')}
+});
+select(0);
+</script></html>
