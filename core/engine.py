@@ -88,8 +88,16 @@ class DriftGuardEngine:
                 self.ledger, wire, turn, user_message, assistant_message, rejected=self.memory_rejections)
             self.memory_rejections = self.memory_rejections[-64:]
             self.memory_log.extend(changes)
+        # Compare before the progress update replaces the prior branch.
+        continued_side = bool(
+            wire and judge.turn_type == "planned_side" and self.history
+            and self.history[-1]["turn_type"] == "planned_side"
+            and wire.branch.strip() and wire.branch.strip() == self.ledger.progress.current_branch
+            and len(wire.evidence.strip()) >= 4 and wire.evidence.strip() in assistant_message
+        )
         alerts = self._apply_judge_and_rules(turn, judge, stance)
-        self.intervention = choose_intervention(turn, self.ledger, judge, alerts, risk)
+        self.intervention = choose_intervention(
+            turn, self.ledger, judge, alerts, risk, continued_side=continued_side)
         if judge.turn_type == "core_progress":
             self.drift_notified = False
         if self.intervention.level == "L2" and risk and stance.outcome != "unsupported":

@@ -10,11 +10,7 @@ from __future__ import annotations
 
 import json
 import sys
-from pathlib import Path
 from typing import Any, Optional
-
-REPO_ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(REPO_ROOT))
 
 from core.engine import DriftGuardEngine
 from core.memory import entries
@@ -194,10 +190,26 @@ TOOLS: list[dict[str, Any]] = [
 
 
 class DriftGuardMCPServer:
-    def __init__(self, store: Optional[SessionStore] = None) -> None:
-        self.store = store or SessionStore()
+    tools = TOOLS
+
+    def __init__(self, store: Optional[SessionStore] = None, *, v2: bool = False, background: bool = False) -> None:
+        self.server_info = SERVER_INFO
+        self.versioned = None
+        if v2:
+            from core.v2 import PLUGIN_VERSION
+            from core.v2.mcp import ToolHandler
+
+            self.server_info = dict(SERVER_INFO, version=PLUGIN_VERSION)
+            if store is not None:
+                raise ValueError("v2 must not use the legacy session store")
+            self.versioned = ToolHandler(background=background)
+            self.tools = self.versioned.tools
+        else:
+            self.store = store or SessionStore()
 
     def handle_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        if self.versioned is not None:
+            return self.versioned.handle_tool(name, args)
         if name == "drift_guard_list_sessions":
             return {"sessions": self.store.list_sessions()}
 
@@ -331,12 +343,12 @@ class DriftGuardMCPServer:
                 result: Any = {
                     "protocolVersion": PROTOCOL_VERSION,
                     "capabilities": {"tools": {}},
-                    "serverInfo": SERVER_INFO,
+                    "serverInfo": self.server_info,
                 }
             elif method == "ping":
                 result = {}
             elif method == "tools/list":
-                result = {"tools": TOOLS}
+                result = {"tools": self.tools}
             elif method == "tools/call":
                 tool_name = params.get("name", "")
                 tool_args = params.get("arguments") or {}
@@ -407,7 +419,7 @@ def _write_message(msg: dict[str, Any], framed: bool = False) -> None:
 
 
 def main() -> None:
-    server = DriftGuardMCPServer()
+    server = DriftGuardMCPServer(v2="--v2" in sys.argv[1:], background="--background" in sys.argv[1:])
     # MCP stdio standard uses newline-delimited JSON (2024-11-05 spec)
     while True:
         req = _read_message()

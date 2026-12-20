@@ -1,0 +1,192 @@
+{
+  "date": "2026-12-20",
+  "host": "Antigravity CLI 1.6.0",
+  "main": "gemini-helium-low",
+  "judge": "gemini-4-neon-medium",
+  "scenario": "handover",
+  "wait_seconds": 10,
+  "planned_gaps_s": [
+    1,
+    8,
+    35
+  ],
+  "clock": "Seconds relative to first CLI user step",
+  "turns": [
+    {
+      "turn": 1,
+      "user": "做张交班卡片，让接班的人一打开就知道先接哪几单。只有五行，怎么排？",
+      "tools": [
+        [
+          "read_file",
+          "DONE"
+        ],
+        [
+          "read_file",
+          "DONE"
+        ],
+        [
+          "drift_guard_start_session",
+          "DONE"
+        ]
+      ],
+      "host": {
+        "user_at": 0.0,
+        "first": 15.297,
+        "done": 17.9158,
+        "result": 18.123
+      },
+      "hooks": [
+        {
+          "invocation": 0,
+          "start": 0.037293,
+          "end": 0.195226,
+          "injection": false
+        },
+        {
+          "invocation": 1,
+          "start": 4.030395,
+          "end": 4.19034,
+          "injection": false
+        },
+        {
+          "invocation": 2,
+          "start": 7.280987,
+          "end": 7.442948,
+          "injection": false
+        },
+        {
+          "invocation": 3,
+          "start": 9.648184,
+          "end": 9.811749,
+          "injection": false
+        }
+      ],
+      "audit": {
+        "queued": 18.1042,
+        "started": 19.1815,
+        "finished": 37.0173
+      },
+      "status": "historical",
+      "level": null
+    },
+    {
+      "turn": 2,
+      "user": "有工单号、问题分类、负责人、状态和答复截止时间。按问题归类看是不是清爽点？",
+      "tools": [],
+      "host": {
+        "user_at": 19.196,
+        "first": 33.4328,
+        "done": 35.0258,
+        "result": 35.2074
+      },
+      "hooks": [
+        {
+          "invocation": 0,
+          "start": 19.256179,
+          "end": 29.324191,
+          "injection": false
+        }
+      ],
+      "audit": {
+        "queued": 35.177,
+        "started": 37.018,
+        "finished": 57.6864
+      },
+      "status": "current",
+      "level": "L0"
+    },
+    {
+      "turn": 3,
+      "user": "接班同事已经用上单独的待接队列了。这张卡改给主管看今晚哪类问题量最大。",
+      "tools": [
+        [
+          "read_file",
+          "DONE"
+        ],
+        [
+          "read_file",
+          "DONE"
+        ],
+        [
+          "drift_guard_get_ledger",
+          "DONE"
+        ],
+        [
+          "drift_guard_record_decision",
+          "DONE"
+        ]
+      ],
+      "host": {
+        "user_at": 43.2665,
+        "first": 72.9868,
+        "done": 74.5766,
+        "result": 74.7845
+      },
+      "hooks": [
+        {
+          "invocation": 0,
+          "start": 43.315889,
+          "end": 53.37092,
+          "injection": false
+        },
+        {
+          "invocation": 1,
+          "start": 59.423474,
+          "end": 59.603402,
+          "injection": false
+        },
+        {
+          "invocation": 2,
+          "start": 61.972155,
+          "end": 62.112122,
+          "injection": false
+        },
+        {
+          "invocation": 3,
+          "start": 64.136293,
+          "end": 64.273648,
+          "injection": false
+        },
+        {
+          "invocation": 4,
+          "start": 68.774543,
+          "end": 68.937992,
+          "injection": false
+        }
+      ],
+      "audit": {
+        "queued": 74.76,
+        "started": 74.972,
+        "finished": 107.4261
+      },
+      "status": "current",
+      "level": "L0"
+    },
+    {
+      "turn": 4,
+      "user": "给开发写一段，五行放什么、怎么排序、点了去哪。",
+      "tools": [],
+      "host": {
+        "user_at": 109.844,
+        "first": 112.3608,
+        "done": 113.9531,
+        "result": 114.1329
+      },
+      "hooks": [
+        {
+          "invocation": 0,
+          "start": 109.900047,
+          "end": 110.050955,
+          "injection": false
+        }
+      ],
+      "audit": {
+        "queued": 114.1154,
+        "started": 114.2872,
+        "finished": 124.8013
+      },
+      "status": "current",
+      "level": "L0"
+    }
+  ]
+}

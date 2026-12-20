@@ -61,11 +61,14 @@ def sanitize_session_id(session_id: str) -> str:
     return cleaned[:80] or "default"
 
 
-def make_default_judge_client() -> LLMClient:
+def make_default_judge_client(*, agy_default: Optional[str] = None) -> LLMClient:
     """Resolve independent judge model config from env or local CLI availability."""
     provider = os.getenv("DRIFT_GUARD_JUDGE_PROVIDER") or os.getenv("DEFAULT_JUDGE_PROVIDER")
     model = os.getenv("DRIFT_GUARD_JUDGE_MODEL") or os.getenv("DEFAULT_JUDGE_MODEL")
     effort = os.getenv("DRIFT_GUARD_JUDGE_EFFORT", "low")
+
+    if provider == "agy_cli" and model in (None, "", "default"):
+        model = agy_default
 
     if not provider:
         if os.getenv("GEMINI_API_KEY"):
@@ -95,21 +98,21 @@ class SessionStore:
         self.hook_state_dir.mkdir(parents=True, exist_ok=True)
 
     @contextmanager
-    def lock(self, sid: str, *, worker: bool = False, maintenance: bool = False):
+    def lock(self, sid: str, *, worker: bool = False, maintenance: bool = False, blocking: bool = True):
         """Only the background worker holds a lock during inference."""
         root = self.sessions_dir.parent / "locks"
         root.mkdir(parents=True, exist_ok=True)
         prefix = "maintenance" if maintenance else ("worker" if worker else "state")
-        worker = worker or maintenance
+        nonblocking = worker or maintenance or not blocking
         with (root / f"{prefix}-{sanitize_session_id(sid)}.lock").open("a+b") as handle:
             if os.name == "nt":
                 import msvcrt
                 handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK if worker else msvcrt.LK_LOCK, 1)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK if nonblocking else msvcrt.LK_LOCK, 1)
             else:
                 import fcntl
-                fcntl.flock(handle, fcntl.LOCK_EX | (fcntl.LOCK_NB if worker else 0))
-            yield
+                fcntl.flock(handle, fcntl.LOCK_EX | (fcntl.LOCK_NB if nonblocking else 0))
+            yield handle  # POSIX workers can inherit this held lock across exec.
 
     def path_for(self, session_id: str) -> Path:
         return self.sessions_dir / f"{sanitize_session_id(session_id)}.json"

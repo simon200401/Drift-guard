@@ -48,9 +48,11 @@ flowchart TD
     D -->|建议仍然适用| F["后续回复前向主 Agent 提供依据"]
 ```
 
-[查看完整架构](ARCHITECTURE.md)，了解各宿主的差异、账本如何更新，以及后台审计迟到时如何处理。
+[当前架构与宿主差异](ARCHITECTURE.md) · [目标架构与数据流](docs/target-architecture.md)
 
 ## 快速开始
+
+Antigravity 0.3.0 候选包使用独立的[切换与回退步骤](docs/antigravity-release.md)。以下命令安装默认版本。Antigravity 的[三字段判决与 ACP 后台审计](docs/ledger-v2.md)可单独启用，已完成[七轮 CLI 实机验证](eval/reports/v2_host/README.md)。
 
 需要 Python 3.9+ 和已安装的宿主。以下以 Antigravity 为例。审计会把会话内容和有效账本传给所选裁判，可能消耗模型额度。本地 CLI 也可能访问远程模型服务。
 
@@ -97,6 +99,6 @@ python3 install.py --target antigravity --with-hooks
 
 > **用户有权偏离目标，Agent 有责任在偏离已经具有实质影响时帮助用户意识到这一点。**
 
-适合目标明确的方案讨论。开放脑暴、事实核查和代码审查不在治理范围内。快速追问或直接结束会话时，后台建议可能来不及送达。
+项目面向开放式讨论、产品规划和方案决策。用户可以自由探索。当前插件的普通目标偏移提醒仍依赖目标锁定，首次判断监督与取消锁定门槛已列入重构。通用事实核查和代码审查不在范围内。快速追问或直接结束会话时，后台建议可能来不及送达。
 
 [设计原则](docs/design_rationale.md) · [评测数据质检](benchmark/data_audit_log.md)

@@ -7,7 +7,7 @@ from .schemas import ExternalLedger, GuardianAlert, Intervention, JudgeOutput, M
 
 def choose_intervention(
     turn: int, ledger: ExternalLedger, judge: JudgeOutput, alerts: list[GuardianAlert],
-    risk: Optional[MemoryDelta] = None,
+    risk: Optional[MemoryDelta] = None, *, continued_side: bool = False,
 ) -> Intervention:
     goal, progress = ledger.goal, ledger.progress
     kinds = {a.kind for a in alerts}
@@ -35,7 +35,11 @@ def choose_intervention(
             return plan("L2", "只说明变化及新增影响，继续执行已授权部分。", f"{risk.topic}：{risk.basis}，{risk.value}。")
         if (goal.status != "locked" or not goal.core_purpose or not evidence
                 or wire.stance_issue or wire.conflict or any(d.kind == "risk_change" for d in wire.updates)
-                or judge.turn_type != "drift_or_spin"):
+                or (progress.snooze_until_turn is not None and turn <= progress.snooze_until_turn)):
+            return Intervention()
+        if continued_side and judge.turn_type == "planned_side":
+            return plan("L1", "照常回答用户当前问题，不主动追加无关任务或邀请继续扩展。不提醒、不劝返。")
+        if judge.turn_type != "drift_or_spin":
             return Intervention()
         if "drift_or_spin" in kinds:
             return plan("L2", "自然说明一次具体影响，继续回答用户的问题，尊重其探索选择，不要求确认。",

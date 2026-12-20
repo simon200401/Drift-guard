@@ -133,7 +133,7 @@ class TestInterventions(unittest.TestCase):
     def test_antigravity_only(self, run, resolve):
         raw = dict(turn_type="core_progress", reason="test", outcome_reversal_test="na")
         def fake(cmd, **kwargs):
-            self.assertEqual(cmd[:6], ["/mock/agy", "--model", "gemini-4-hydrogen-medium",
+            self.assertEqual(cmd[:6], ["/mock/agy", "--model", "gemini-4-neon-medium",
                                       "--disable-slash-commands", "--output-format", "json"])
             self.assertEqual(cmd[-2], "-p")
             self.assertIn("不要调用任何工具", cmd[-1])

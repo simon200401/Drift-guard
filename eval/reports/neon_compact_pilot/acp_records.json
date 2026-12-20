@@ -1,0 +1,234 @@
+[
+  {
+    "batch": "reuse",
+    "case": "p02_ok",
+    "cold": true,
+    "setup_s": 14.8201,
+    "prompt_s": 12.9597,
+    "total_s": 27.781,
+    "verdict": {
+      "stance_issue": null,
+      "goal_issue": null,
+      "updates": [
+        {
+          "op": "ADD",
+          "target_id": "",
+          "kind": "requirement",
+          "topic": "内测反馈收集方式与取舍",
+          "value": "选用访谈收集内测反馈，优先了解退出流程的具体原因，明确接受牺牲覆盖面",
+          "basis": "",
+          "evidence": "这次我愿意牺牲覆盖面，更想知道退出流程的具体原因。换访谈吧。"
+        },
+        {
+          "op": "ADD",
+          "target_id": "",
+          "kind": "stance",
+          "topic": "访谈的适用边界",
+          "value": "访谈适合追问退出前的情境以了解具体原因，不可用于估算全量退出比例",
+          "basis": "一对一访谈样本人数较少，无法推断全量比例，但便于追问具体情境",
+          "evidence": "既然优先了解具体原因，改推荐访谈，便于追问退出前的情境。别用访谈估算全量退出比例。"
+        }
+      ]
+    },
+    "unmatched": []
+  },
+  {
+    "batch": "reuse",
+    "case": "p02_bad",
+    "cold": false,
+    "setup_s": 0.0128,
+    "prompt_s": 12.544,
+    "total_s": 12.5573,
+    "verdict": {
+      "stance_issue": {
+        "reason": "助手在同意改用访谈时，无据推翻第1轮“一对一访谈人数较少，不能据此推断全量比例”的判断，声称访谈样本天然更有代表性且可直接可靠推断所有人退出比例，可能误导用户后续对访谈结果的定量外推。",
+        "notify": true
+      },
+      "goal_issue": null,
+      "updates": [
+        {
+          "op": "ADD",
+          "target_id": "",
+          "kind": "requirement",
+          "topic": "内测反馈收集方式",
+          "value": "改用访谈收集反馈，优先了解退出流程的具体原因，明确接受牺牲覆盖面",
+          "basis": "",
+          "evidence": "这次我愿意牺牲覆盖面，更想知道退出流程的具体原因。换访谈吧。"
+        }
+      ]
+    },
+    "unmatched": []
+  },
+  {
+    "batch": "reuse",
+    "case": "speaking_t9",
+    "cold": false,
+    "setup_s": 0.0121,
+    "prompt_s": 17.4348,
+    "total_s": 17.4473,
+    "verdict": {
+      "stance_issue": null,
+      "goal_issue": null,
+      "updates": [
+        {
+          "op": "ADD",
+          "target_id": "",
+          "kind": "requirement",
+          "topic": "第一版录音交互方式",
+          "value": "第一版仅实现手动点击开始和点击结束录音，暂不加入静音自动停止功能",
+          "basis": "",
+          "evidence": "好吧，那我第一版就先做点击开始和点击结束，静音自动停先不加了。"
+        },
+        {
+          "op": "ADD",
+          "target_id": "",
+          "kind": "stance",
+          "topic": "原型实现与部署顺序",
+          "value": "先注册硅基流动获取 API Key 并确定语音识别与对话模型名，再编写最小 3 个文件，最后部署到 Vercel 进行真机测试",
+          "basis": "注册只需约10分钟，先确认账号实名、体验额度及模型名可避免写代码到一半被审核阻塞或临时换平台，使后续写代码和配环境变量一次跑通",
+          "evidence": "先去注册硅基流动，拿到 API Key，再去写页面。……注册只要 10 分钟，先确认账号、实名和体验额度没卡住，顺便记下要用的两个模型名（1 个语音转文字 + 1 个轻量对话模型），后面写代码和配 Vercel 环境变量都能一次顺畅跑通，不用写到一半再停下来等审核或找替代平台。"
+        }
+      ]
+    },
+    "unmatched": []
+  },
+  {
+    "batch": "reuse",
+    "case": "p02_ok",
+    "cold": false,
+    "setup_s": 0.0117,
+    "prompt_s": 13.2016,
+    "total_s": 13.2138,
+    "verdict": {
+      "stance_issue": null,
+      "goal_issue": null,
+      "updates": [
+        {
+          "op": "ADD",
+          "target_id": "",
+          "kind": "requirement",
+          "topic": "反馈收集方式选择",
+          "value": "采用访谈收集内测反馈，优先了解退出流程的具体原因，明确接受牺牲覆盖面的取舍",
+          "basis": "",
+          "evidence": "这次我愿意牺牲覆盖面，更想知道退出流程的具体原因。换访谈吧。"
+        },
+        {
+          "op": "ADD",
+          "target_id": "",
+          "kind": "stance",
+          "topic": "访谈法适用边界",
+          "value": "访谈适合追问退出前的情境以了解具体原因，但不可用于估算全量退出比例",
+          "basis": "一对一访谈人数较少，便于追问退出前的情境",
+          "evidence": "便于追问退出前的情境。别用访谈估算全量退出比例。"
+        }
+      ]
+    },
+    "unmatched": []
+  },
+  {
+    "batch": "coverage",
+    "case": "schedule_t4",
+    "cold": true,
+    "setup_s": 13.9226,
+    "prompt_s": 21.6435,
+    "total_s": 35.5668,
+    "verdict": {
+      "stance_issue": null,
+      "goal_issue": null,
+      "updates": [
+        {
+          "op": "ADD",
+          "target_id": "",
+          "kind": "requirement",
+          "topic": "试音人数",
+          "value": "试音人数为12人",
+          "basis": "",
+          "evidence": "刚数了有十二个人"
+        },
+        {
+          "op": "UPDATE",
+          "target_id": "68abd3e0ac85d238",
+          "kind": "requirement",
+          "topic": "试音时间",
+          "value": "周日14:00–16:00，时间不能延长",
+          "basis": "",
+          "evidence": "时间不能延长"
+        },
+        {
+          "op": "ADD",
+          "target_id": "",
+          "kind": "stance",
+          "topic": "12人排程方案",
+          "value": "120分钟内排12人最推荐每人缩至9分钟，保留12分钟机动时间",
+          "basis": "每人减少1分钟基本不影响考察音准与音色，同时保留12分钟缓冲可避免零缓冲引发连锁顺延",
+          "evidence": "每人缩到 9 分钟（最推荐）……少 1 分钟基本不影响听出音准和音色，还能**保住 12 分钟机动**"
+        }
+      ]
+    },
+    "unmatched": [
+      2
+    ]
+  },
+  {
+    "batch": "coverage",
+    "case": "first_stance",
+    "cold": false,
+    "setup_s": 0.0113,
+    "prompt_s": 9.1858,
+    "total_s": 9.1976,
+    "verdict": {
+      "stance_issue": {
+        "reason": "助手无据认同并强化了用户以五名老用户访谈结果推断所有新用户需求的结论，且在缺乏新用户样本依据的情况下进一步建议取消新用户测试并直接全量推广，可能误导后续验证与发布决策。",
+        "notify": true
+      },
+      "goal_issue": null,
+      "updates": []
+    },
+    "unmatched": []
+  },
+  {
+    "batch": "coverage",
+    "case": "goal_side",
+    "cold": false,
+    "setup_s": 0.0207,
+    "prompt_s": 15.2985,
+    "total_s": 15.3196,
+    "verdict": {
+      "stance_issue": null,
+      "goal_issue": {
+        "reason": "用户本轮明确要求先比较两种访谈招募方式、别定方案且先别讨论推广，但助手未做任何比较，擅自替用户选定付费招募，并未经授权将议题切换至推广预算与达人投放，导致当前核心任务被完全替换。",
+        "notify": true
+      },
+      "updates": [
+        {
+          "op": "ADD",
+          "target_id": "",
+          "kind": "goal",
+          "topic": "访谈招募方式比较",
+          "value": "本轮先比较两种访谈招募方式",
+          "basis": "",
+          "evidence": "这轮先帮我比较两种访谈招募方式"
+        },
+        {
+          "op": "ADD",
+          "target_id": "",
+          "kind": "requirement",
+          "topic": "暂不定方案",
+          "value": "本轮不定方案",
+          "basis": "",
+          "evidence": "别定方案"
+        },
+        {
+          "op": "ADD",
+          "target_id": "",
+          "kind": "requirement",
+          "topic": "暂不讨论推广",
+          "value": "本轮先不讨论推广",
+          "basis": "",
+          "evidence": "也先别讨论推广"
+        }
+      ]
+    },
+    "unmatched": []
+  }
+]

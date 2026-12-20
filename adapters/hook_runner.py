@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import subprocess
@@ -19,6 +20,7 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
+_HOOK_START = time.monotonic()
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
@@ -161,6 +163,36 @@ def _handle_before_agent(store: SessionStore, sid: str) -> dict[str, Any]:
     return {"decision": "allow"}
 
 
+def _v2_wait_seconds() -> float:
+    try:
+        value = float(os.getenv("DRIFT_GUARD_WAIT_SECONDS", "10"))
+    except ValueError:
+        return 0.0
+    return min(15.0, max(0.0, value)) if math.isfinite(value) else 0.0
+
+
+def handle_v2_pre_invocation(payload: dict[str, Any], store, *, started=None) -> dict[str, Any]:
+    """Only a fully bound Antigravity conversation can claim its current suggestion."""
+    from core.v2.policy import render
+
+    sid = payload.get("conversationId")
+    if not isinstance(sid, str) or not sid.strip():
+        return {}
+    # Reserve time to serialize and exit before the 15 s host timeout.
+    started = time.monotonic() if started is None else started
+    # Later tool callbacks may consume ready advice but must never start a new wait.
+    first = payload.get("invocationNum", 0) == 0
+    deadline = started + (min(_v2_wait_seconds(), 14.5) if first else 0.0)
+    try:
+        plan = store.before_reply(sid, deadline)
+    except FileNotFoundError:
+        return {}
+    if plan is None:
+        return {}
+    msg = render(plan)
+    return {"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}
+
+
 def handle_antigravity_pre_invocation(payload: dict[str, Any], store: SessionStore) -> dict[str, Any]:
     """Fast (<50ms) Antigravity PreInvocation hook: strictly scoped to conversationId with deterministic sidecar dedup."""
     sid = _resolve_session_id(payload, store, strict_conversation_only=True)
@@ -203,7 +235,20 @@ def _clean_user_request_text(raw: str) -> str:
     return raw.strip()
 
 
-def _inspect_latest_antigravity_turn(transcript_path: str) -> dict[str, Any]:
+def _v2_submitted_audit(call: dict[str, Any]) -> bool:
+    """Match the host's direct and wrapped MCP names, never incidental argument text."""
+    name = call.get("name")
+    if name == "call_mcp_tool":
+        args = call.get("args")
+        if not isinstance(args, dict) or args.get("ServerName") not in ("drift-guard", "drift-guard_drift-guard"):
+            return False
+        name = args.get("ToolName")
+    elif isinstance(name, str):
+        name = name.removeprefix("mcp_drift-guard_drift-guard_").removeprefix("mcp_drift-guard_")
+    return name in ("drift_guard_apply_verdict", "drift_guard_audit_turn")
+
+
+def _inspect_latest_antigravity_turn(transcript_path: str, *, v2: bool = False) -> dict[str, Any]:
     """Inspect the latest user turn in Antigravity transcript.jsonl, including tool calls & subagent state."""
     empty = {
         "step_idx": None,
@@ -286,7 +331,10 @@ def _inspect_latest_antigravity_turn(transcript_path: str) -> dict[str, Any]:
                 called_start_session = True
             if "drift_guard_record_decision" in tc_blob and gen_ok:
                 called_record_decision = True
-            if ("drift_guard_apply_verdict" in tc_blob or "drift_guard_audit_turn" in tc_blob) and gen_ok:
+            submitted = _v2_submitted_audit(tc) if v2 else (
+                "drift_guard_apply_verdict" in tc_blob or "drift_guard_audit_turn" in tc_blob
+            )
+            if submitted and gen_ok:
                 called_apply_verdict_ok = True
             if tc_name == "invoke_subagent" and ("drift" in tc_blob.lower() or "judge" in tc_blob.lower()):
                 called_judge_subagent = True
@@ -303,7 +351,7 @@ def _inspect_latest_antigravity_turn(transcript_path: str) -> dict[str, Any]:
                             judge_subagent_ids.append(m_cid.group(1))
 
     # Also catch out-of-order parallel tool results if any GENERIC cleanly returned apply_verdict JSON
-    if not called_apply_verdict_ok:
+    if not v2 and not called_apply_verdict_ok:
         for obj in turn_entries:
             if obj.get("type") == "GENERIC" and obj.get("status") != "ERROR":
                 c = str(obj.get("content") or "")
@@ -335,6 +383,32 @@ def _inspect_latest_antigravity_turn(transcript_path: str) -> dict[str, Any]:
         "judge_subagent_ids": judge_subagent_ids,
         "judge_subagent_replied": judge_subagent_replied,
     }
+
+
+def handle_v2_stop(payload: dict[str, Any], store) -> dict[str, Any]:
+    from core.v2.worker import background_mode, dispatch
+
+    sid = payload.get("conversationId")
+    if (payload.get("terminationReason") != "NO_TOOL_CALL" or payload.get("fullyIdle") is not True
+            or not isinstance(sid, str) or not sid.strip()
+            or background_mode()["recommended_judge_mode"] == "manual"):
+        return {}
+    try:
+        state = store.read(sid)
+    except FileNotFoundError:
+        return {}
+    path = payload.get("transcriptPath")
+    if not state.enabled or not isinstance(path, str) or not Path(path).expanduser().is_file():
+        return {}
+    turn = _inspect_latest_antigravity_turn(path, v2=True)
+    if (turn["step_idx"] is None or not turn["user_text"] or not turn["asst_text"]
+            or turn["called_apply_verdict_ok"]):
+        return {}
+    store.enqueue(sid, turn["user_text"], turn["asst_text"],
+                  step=turn["step_idx"], generation=state.generation)
+    # Even a duplicate Stop can recover a dead owner without sending the same turn twice.
+    dispatch(store, sid, state.generation)
+    return {}
 
 
 def handle_antigravity_stop(payload: dict[str, Any], store: SessionStore) -> dict[str, Any]:
@@ -458,8 +532,26 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Drift-Guard CLI lifecycle hook runner")
     parser.add_argument("--host", choices=["gemini", "codex", "antigravity"], required=True)
     parser.add_argument("--event", choices=["before", "after", "pre_invocation", "stop", "bg_audit"], required=True)
+    parser.add_argument("--v2", action="store_true", help="Opt-in v2 Antigravity hooks")
     parser.add_argument("--session-id", default="", help="Conversation queue for background auditing")
     args = parser.parse_args()
+
+    if args.v2:
+        if args.host != "antigravity" or args.event not in ("pre_invocation", "stop"):
+            parser.error("--v2 requires antigravity pre_invocation or stop")
+        out = {}
+        if os.getenv("DRIFT_GUARD_IN_HOOK") != "1":
+            try:
+                from core.v2.store import Store
+                payload = _read_stdin_json()
+                if args.event == "stop":
+                    out = handle_v2_stop(payload, Store())
+                else:
+                    out = handle_v2_pre_invocation(payload, Store(), started=_HOOK_START)
+            except Exception as exc:
+                sys.stderr.write(f"[drift-guard v2] {type(exc).__name__}\n")
+        sys.stdout.write(json.dumps(out, ensure_ascii=False) + "\n")
+        return
 
     store = SessionStore()
     if args.event == "bg_audit":

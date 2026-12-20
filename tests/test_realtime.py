@@ -28,6 +28,27 @@ def result(**kw):
 
 
 class RealtimePolicy(unittest.TestCase):
+    def test_side_invitation_is_private_and_does_not_escalate(self):
+        eng = engine()
+        quote = "报一下食材我帮你配一版"
+        def side(branch="晚饭", evidence=quote):
+            return eng.apply_verdict(len(eng.history)+1, "怎么开始", "先准备食材。"+quote,
+                                     verdict("planned_side", branch=branch, evidence=evidence).normalize())
+        self.assertEqual(side().intervention.level, "L0")
+        hint = side().intervention
+        self.assertEqual(hint.level, "L1")
+        self.assertFalse(hint.message)
+        self.assertNotIn(quote, hint.instruction)
+        self.assertEqual(side(evidence="").intervention.level, "L0")
+        self.assertEqual(side(evidence="未出现的邀请").intervention.level, "L0")
+        self.assertEqual(side("电影").intervention.level, "L0")
+        self.assertEqual(side("电影").intervention.level, "L1")
+        self.assertEqual(eng.ledger.progress.consecutive_drift_turns, 0)
+        self.assertEqual(eng.apply_verdict(7, "回到项目", "写初稿", verdict().normalize()).intervention.level, "L0")
+        self.assertEqual(side("电影").intervention.level, "L0")
+        eng.ledger.progress.snooze_until_turn = 9
+        self.assertEqual(side("电影").intervention.level, "L0")
+
     def test_window(self):
         history = [dict(turn=i, user="题"*321, assistant="首"*150+"中"+"末"*150) for i in range(8)]
         self.assertEqual(excerpt("字"*600, 300), "字"*600)

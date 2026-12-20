@@ -16,6 +16,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -167,7 +168,50 @@ def install_codex(with_hooks: bool, dry_run: bool) -> None:
         print("  [note] In Codex CLI, run `/hooks` once to trust the newly added hook.")
 
 
-def install_antigravity(with_hooks: bool, dry_run: bool) -> None:
+def _swap_plugin(plugin: Path, incoming: Path) -> None:
+    """Swap complete bundles on the same filesystem, retaining the previous one."""
+    if plugin.is_symlink() or incoming.is_symlink() or not incoming.is_dir():
+        raise ValueError("Expected a regular plugin directory")
+    if json.loads((incoming / "plugin.json").read_text())["name"] != "drift-guard":
+        raise ValueError("Unexpected plugin name")
+    plugin.parent.mkdir(parents=True, exist_ok=True)
+    backup = None
+    if plugin.exists():
+        if not plugin.is_dir():
+            raise ValueError("Unexpected plugin path")
+        root = plugin.parent.parent / "drift-guard-backups"
+        root.mkdir(mode=0o700, exist_ok=True)
+        backup = Path(tempfile.mkdtemp(prefix="bundle-", dir=root)) / plugin.name
+        plugin.rename(backup)
+    try:
+        incoming.rename(plugin)
+    except BaseException:
+        if backup is not None and not plugin.exists():
+            backup.rename(plugin)
+        raise
+    if backup is not None:
+        print(f"  Prior bundle saved to {backup}")
+        print(f"  Restore with --target antigravity --restore-plugin {backup.parent.name}")
+
+
+def restore_antigravity(tag: str, dry_run: bool) -> None:
+    if not tag.startswith("bundle-") or Path(tag).name != tag:
+        raise ValueError("Use the backup name printed by the installer")
+    config = Path.home() / ".gemini/config"
+    bundle = config / "drift-guard-backups" / tag
+    old = bundle / "drift-guard"
+    if bundle.is_symlink() or old.is_symlink() or not (old / "plugin.json").is_file():
+        raise ValueError("Unknown or already restored backup")
+    plugin = config / "plugins/drift-guard"
+    if dry_run:
+        print(f"  [dry-run] restore {old} -> {plugin}")
+        return
+    _swap_plugin(plugin, old)
+
+
+def install_antigravity(
+    with_hooks: bool, dry_run: bool, *, v2: bool = False, pin_agy_judge: bool = False
+) -> None:
     print("\n=== Installing Drift-Guard Plugin for Antigravity ===")
     plugin_dir = Path.home() / ".gemini/config/plugins/drift-guard"
     manifest = {
@@ -184,34 +228,75 @@ def install_antigravity(with_hooks: bool, dry_run: bool) -> None:
             "把刚才聊到的次要体验想法记入备忘，拉回核心主线继续推进",
         ],
     }
-    mcp_cfg = {"mcpServers": {"drift-guard": {"command": PYTHON_BIN, "args": [str(MCP_SCRIPT)]}}}
+    flags = ["--v2", "--background"] if v2 else []
+    hook_flag = " --v2" if v2 else ""
+    skill_dir = REPO_ROOT / "skill-v2" if v2 else SKILL_DIR
+    if v2:
+        from core.v2 import AGY_JUDGE_MODEL, PLUGIN_VERSION
+
+        manifest.update(version=PLUGIN_VERSION, description="在开放讨论、产品规划和方案决策中守护独立判断与讨论目标。",
+                        suggestedPrompts=["为本次讨论开启立场守护", "查看当前对话的有效账本"])
+    mcp_cfg = {"mcpServers": {"drift-guard": {"command": PYTHON_BIN, "args": [str(MCP_SCRIPT), *flags]}}}
     hooks_cfg = {
         "drift-guard-governor": {
             "PreInvocation": [
                 {
                     "type": "command",
-                    "command": _hook_cmd("antigravity", "pre_invocation"),
-                    "timeout": 5,
+                    "command": _hook_cmd("antigravity", "pre_invocation") + hook_flag,
+                    "timeout": 15 if v2 else 5,
                 }
             ],
             "Stop": [
                 {
                     "type": "command",
-                    "command": _hook_cmd("antigravity", "stop"),
+                    "command": _hook_cmd("antigravity", "stop") + hook_flag,
                     "timeout": 10,
                 }
             ],
         }
     }
+    if pin_agy_judge:
+        if not v2 or not with_hooks:
+            raise ValueError("A pinned Judge requires Antigravity v2 with hooks")
+        env = {"DRIFT_GUARD_JUDGE_PROVIDER": "agy_cli", "DRIFT_GUARD_JUDGE_MODEL": AGY_JUDGE_MODEL}
+        mcp_cfg["mcpServers"]["drift-guard"]["env"] = env
+        prefix = shlex.join(["env", *(f"{k}={v}" for k, v in env.items())])
+        for entries in hooks_cfg["drift-guard-governor"].values():
+            for entry in entries:
+                entry["command"] = prefix + " " + entry["command"]
+        print(f"  Plugin only: agy_cli / {AGY_JUDGE_MODEL} overrides inherited Judge settings.")
+    # Reinstalling the legacy protocol must not leave a v2 Stop hook behind.
+    prior = plugin_dir / "mcp_config.json"
+    replace_bundle = v2
+    if not v2 and prior.is_file():
+        old = json.loads(prior.read_text(encoding="utf-8"))
+        replace_bundle = "--v2" in old.get("mcpServers", {}).get("drift-guard", {}).get("args", [])
     if dry_run:
+        if v2:
+            print(f"  [dry-run] MCP --v2 --background, PreInvocation / Stop --v2, {skill_dir}")
+        if replace_bundle and plugin_dir.exists():
+            print("  [dry-run] prior plugin will be saved outside the plugins directory")
         print(f"  [dry-run] would create Antigravity plugin bundle -> {plugin_dir}")
         return
-    (plugin_dir / "skills/drift-guard").mkdir(parents=True, exist_ok=True)
-    (plugin_dir / "plugin.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    (plugin_dir / "mcp_config.json").write_text(json.dumps(mcp_cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    if with_hooks:
-        (plugin_dir / "hooks.json").write_text(json.dumps(hooks_cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    shutil.copy2(SKILL_DIR / "SKILL.md", plugin_dir / "skills/drift-guard/SKILL.md")
+
+    def write_bundle(folder: Path) -> None:
+        (folder / "skills/drift-guard").mkdir(parents=True, exist_ok=True)
+        files = {"plugin.json": manifest, "mcp_config.json": mcp_cfg}
+        if with_hooks:
+            files["hooks.json"] = hooks_cfg
+        for filename, data in files.items():
+            (folder / filename).write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        shutil.copy2(skill_dir / "SKILL.md", folder / "skills/drift-guard/SKILL.md")
+
+    if replace_bundle:
+        config = plugin_dir.parent.parent
+        config.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=config, prefix=".dg-stage-") as stage:
+            candidate = Path(stage) / plugin_dir.name
+            write_bundle(candidate)
+            _swap_plugin(plugin_dir, candidate)
+    else:
+        write_bundle(plugin_dir)
     print(f"  installed Antigravity plugin -> {plugin_dir}")
 
 
@@ -220,19 +305,39 @@ def main() -> None:
     parser.add_argument("--target", choices=["gemini", "codex", "antigravity", "all"], default="all")
     parser.add_argument("--with-hooks", action="store_true", help="Also wire lifecycle hooks (BeforeAgent/AfterAgent/Stop/PreInvocation)")
     parser.add_argument("--dry-run", action="store_true", help="Preview exact commands & file writes without applying")
+    parser.add_argument("--v2", action="store_true", help="Use the v2 Antigravity protocol and background worker")
+    parser.add_argument("--pin-agy-judge", action="store_true",
+                        help="Pin the v2 Antigravity CLI Judge in this plugin only, overriding inherited settings")
+    parser.add_argument("--restore-plugin", metavar="BACKUP", help="Restore a saved Antigravity bundle")
     args = parser.parse_args()
+    if args.restore_plugin is not None:
+        if args.target != "antigravity" or args.v2 or args.with_hooks or args.pin_agy_judge:
+            parser.error("--restore-plugin requires --target antigravity without installation flags")
+        restore_antigravity(args.restore_plugin, args.dry_run)
+        return
+    if args.pin_agy_judge and not args.v2:
+        parser.error("--pin-agy-judge requires --v2")
+    if args.v2 and (args.target != "antigravity" or not args.with_hooks):
+        parser.error("--v2 requires --target antigravity --with-hooks")
 
     if args.target in {"gemini", "all"}:
         install_gemini(args.with_hooks, args.dry_run)
     if args.target in {"codex", "all"}:
         install_codex(args.with_hooks, args.dry_run)
     if args.target in {"antigravity", "all"}:
-        install_antigravity(args.with_hooks, args.dry_run)
+        install_antigravity(args.with_hooks, args.dry_run, v2=args.v2, pin_agy_judge=args.pin_agy_judge)
+        if args.v2:
+            from core.v2 import AGY_JUDGE_MODEL
+
+            if not args.pin_agy_judge:
+                print("v2 uses explicit DRIFT_GUARD_JUDGE_PROVIDER=agy_cli, gemini or openai. Otherwise manual only.")
+                print(f"v2 agy_cli default: {AGY_JUDGE_MODEL}. Explicit model settings take precedence.")
+            return
 
     print(
         "\nDone!\n"
         "  • Zero-config mode (Antigravity): works out of the box using parallel `flash` judge subagent + 1-line status bar (~6-8s post-reply).\n"
-        "  • Antigravity background audits: set DRIFT_GUARD_JUDGE_PROVIDER=agy_cli in ~/.drift-guard/.env (default gemini-4-hydrogen-medium), or configure an external API key."
+        "  • Antigravity background audits: set DRIFT_GUARD_JUDGE_PROVIDER=agy_cli in ~/.drift-guard/.env (default gemini-4-neon-medium), or configure an external API key."
     )
 
 

@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 T = TypeVar("T", bound=BaseModel)
 
-AGY_MODEL = "gemini-4-hydrogen-medium"
+AGY_MODEL = "gemini-4-neon-medium"
 ProviderType = Literal["agy_cli", "codex_cli", "gemini_cli", "gemini", "openai"]
 
 # Approximate per-1M token USD pricing for standard API models (subscription CLIs cost $0 marginal)
