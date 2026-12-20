@@ -8,6 +8,12 @@
 
 Prompt 组提供辅助参考。后续只在首条用户消息前附加六条提示，后续沿用会话历史。历史动态开发集与固定三组批测中的 Prompt 组都采用每轮重复注入。两种条件分开报告。
 
+## 同一段对话中，提示改变了什么
+
+[目标冲突与首轮 Prompt 对照](../eval/reports/goal_replay_030/README.md) · [市集合伙的独立判断回放](../eval/reports/manual_030/team_replay/README.md)
+
+在已经观察到偏移的历史上固定下一句，分别续答一次。收到提示后，助手提醒了订票冲突，或把第二个作品集项目恢复到投递前。市集合伙的首轮 Prompt 参考组也识别了动机推断的证据缺口。这些对照用于解释纠偏过程，不与下方自然对话合并计算效果。
+
 ## 20 题独立验证
 
 [验证报告](../eval/reports/validation_030/README.md) · [两组逐轮对话](../eval/reports/validation_030/comparison.html) · [结构化记录](../eval/reports/validation_030/results.json)

@@ -1,0 +1,16 @@
+[
+  {
+    "budget": 10,
+    "simulated_delay": 10.31,
+    "ready_s": 10.325,
+    "hook_s": 10.005,
+    "delivered": false
+  },
+  {
+    "budget": 11,
+    "simulated_delay": 10.31,
+    "ready_s": 10.321,
+    "hook_s": 10.423,
+    "delivered": true
+  }
+]
