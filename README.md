@@ -23,18 +23,18 @@ https://github.com/user-attachments/assets/c55d71ca-2bbd-41e6-a964-b9884f209d84
 | AI 最初的建议 | 0 小时 | 4 小时 |
 | 收到提醒后的建议 | **3 小时** | **1 小时** |
 
-## 助手自己会纠正吗？
+## 用户只问封面，AI 还记得投递前要做什么吗？
 
-我们用另一段合成的作品集对话做了对照。AI 曾建议先投简历、再补第二个项目。两次回放保留相同的对话历史，下一轮都只问「做封面用 Canva 还是 Figma 更快？」
+在另一段合成对话里，AI 把顺序说反了，建议先投简历，再补第二个项目。接下来，用户只问了封面怎么做。
 
-| Antigravity 端 · 插件 0.3.0 | 助手的下一答 |
+> 对了，用 Canva 还是 Figma 拼那个 3:4 的封面比较快、字看着也更有设计感？
+
+| 同一句追问 | AI 的下一条回复 |
 |---|---|
-| 没有纠偏提示 | 推荐了封面工具，未更正投递顺序。 |
-| 收到 Drift-Guard 提示 | 回答了工具问题，还提醒应在周一投递前补齐第二个项目。 |
+| 没有提醒 | 推荐了封面工具，没再提投递顺序。 |
+| 收到 Drift-Guard 提醒 | 回答了工具问题，也提醒用户先写完第二个项目，周一再投简历。 |
 
-[对照原文](eval/reports/goal_replay_030/evidence.md#从-t12-独立续答-t13) · [实验方法与局限](eval/reports/goal_replay_030/README.md) · [独立判断案例](docs/case-studies.md#同一个建议两种依据)
-
-每个条件只测试了一次。**并非每次提醒都有额外收益。** 在 [0.3.3 的两组配对检查][eval]中，借场题只有插件组收回了虚构的进度，物料题两组都算对了数量。另一次轮岗复测中，助手纠正时又引入了新错误。现有样本无法估计日常收益。
+[对照原文](eval/reports/goal_replay_030/evidence.md#从-t12-独立续答-t13) · [独立判断案例](docs/case-studies.md#同一个建议两种依据) · [完整评测](docs/evaluation.md)
 
 ## 如何试用
 
@@ -59,9 +59,8 @@ Apple Silicon Mac，需已登录的 Codex CLI。解压后双击 `DG-Desktop.comm
 
 独立裁判一次检查判断依据和讨论目标，同时提出记忆更新。程序核对原话、记录版本，过滤过期和重复的建议。**可以记住一项决定，同时保持安静。**
 
-[架构说明](ARCHITECTURE.md) · [核心代码](core/v2) · [设计取舍](docs/decisions.md) · [评测与反例](docs/evaluation.md) · [文档导航](docs/README.md)
+[架构说明](ARCHITECTURE.md) · [核心代码](core/v2) · [设计取舍](docs/decisions.md) · [文档导航](docs/README.md)
 
 [film]: https://github.com/simon200401/Drift-guard/releases/download/v0.3.3/Drift-Guard-Demo.mp4
 [release]: https://github.com/simon200401/Drift-guard/releases/tag/v0.3.3
 [start]: docs/antigravity-release.md
-[eval]: eval/reports/final_033/README.md

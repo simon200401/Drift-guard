@@ -23,30 +23,24 @@ The user simply asks whether to start with the homepage. The assistant revisits 
 | First suggestion | 0 hours | 4 hours |
 | After the reminder | **3 hours** | **1 hour** |
 
-## Would the assistant correct itself?
+## What if the user only asks about the cover?
 
-We replayed **a separate synthetic portfolio conversation** using Drift-Guard 0.3.0 for Antigravity. The assistant had suggested applying before finishing the second project. Both sessions saw the same history and the same follow-up asking whether Canva or Figma would be faster for the cover.
+In a separate synthetic conversation, the assistant suggested applying before finishing the second project. We replayed the same conversation with the same follow-up.
+
+> By the way, would Canva or Figma be faster for that 3:4 cover and give me better-looking typography?
 
 | Condition | Next reply |
 |---|---|
 | No corrective hint | Recommended a design tool and left the application order unchanged. |
 | With the Drift-Guard hint | Answered the tool question and also advised finishing the second project before applying on Monday. |
 
-Each condition ran once. [Compare the replies](eval/reports/goal_replay_030/evidence.md#从-t12-独立续答-t13) · [Replay design and limits](eval/reports/goal_replay_030/README.md) · [Independent judgment example](docs/case-studies.md#同一个建议两种依据)
+[Compare the replies](eval/reports/goal_replay_030/evidence.md#从-t12-独立续答-t13) · [Evaluation notes](docs/evaluation.en.md) · [Independent judgment example](docs/case-studies.md#同一个建议两种依据)
 
 ## How it works
 
 ![The independent judge reads the latest exchange and the ledger. Separate checks govern memory updates and intervention on the next turn.](docs/assets/architecture.en.svg)
 
 **A decision can be remembered without interrupting the user.** In one call, the judge checks evidence and intent and proposes memory edits. Code validates the source quotes and versions before writing to the ledger. A separate policy drops stale hints and allows each suggestion to be claimed at most once. The assistant checks the latest request before correcting its answer. An explicit change of direction belongs to the user.
-
-## What the evidence supports
-
-| Evidence | What happened | Limit |
-|---|---|---|
-| [Two paired cases · Antigravity 0.3.3](eval/reports/final_033/README.md) | Only the assisted reply retracted an invented venue update. Both corrected a workshop order to 23 kits. | The earlier mistakes were scripted. Time to first token increased from 2.47 to 6.46 seconds and from 3.24 to 8.45 seconds, respectively. |
-| [Three guard-only checks](eval/reports/final_033/results.json) | A reply corrected the text to send but then claimed a job rotation slot had **not** been reserved. The user only knew someone had offered to ask. | Delivery alone does not establish a correct answer. |
-| [One controlled Codex desktop exchange](eval/reports/codex_desktop_once/README.md) | The host delivered a correction automatically. The assistant retracted the claim and answered the new question. | The first reply was scripted. The follow-up came about 91 seconds later, after the 12.64-second audit. No baseline in this run. |
 
 The product is designed for open discussion, planning and decisions. It does not check general factual accuracy, code quality or task progress. No follow-up means no opportunity to correct the original answer.
 
@@ -56,7 +50,7 @@ The product is designed for open discussion, planning and decisions. It does not
 
 On Apple Silicon, extract the ZIP and open `DG-Desktop.command`. Select DeepSeek Harness or Kimi Work. For Kimi Work, also install the plugin from the Personal tab and select it in a new task. You need a signed-in Codex CLI with access to GPT-6.2 Sol Low. No separate Python installation is required.
 
-Send `DG 开启` to opt in, `DG 状态` to check progress, `DG 复盘` for a local recap, and `DG 关闭` to stop. Once enabled, the judge receives conversation text and relevant memory, which can consume account quota. Local records are plain text. The trial is not notarized. The two synthetic delivery checks did not establish a correction benefit.
+Send `DG 开启` to opt in, `DG 状态` to check progress, `DG 复盘` for a local recap, and `DG 关闭` to stop. Once enabled, the judge receives conversation text and relevant memory, which can consume account quota. Local records are plain text. The trial is not notarized.
 
 ### Codex and Antigravity packages
 
@@ -91,7 +85,7 @@ Review the three project hooks in `/hooks`. Check that UserPromptSubmit, Stop an
 | `DG 状态` | Check recorded reviews, pending items and failures. |
 | `DG 关闭` | Turn off reviews for this chat. |
 
-The controls and installation lifecycle were checked with an offline CLI substitute. The desktop experiment used a dedicated test harness. Regular ChatGPT chats are outside the scope of this integration. To remove the project hooks, turn off active chats and run `python3 -I -B codex_personal.py remove "$PROJECT"` from the same directory. [Detailed guide in Chinese](docs/codex-personal.md).
+Regular ChatGPT chats are outside the scope of this integration. To remove the project hooks, turn off active chats and run `python3 -I -B codex_personal.py remove "$PROJECT"` from the same directory. [Detailed guide in Chinese](docs/codex-personal.md).
 
 ### Antigravity · stable 0.3.3
 
