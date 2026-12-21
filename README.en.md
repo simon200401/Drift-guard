@@ -1,25 +1,38 @@
 # Drift-Guard
 
-[中文](README.md) · **English** · [Download v0.3.3][release] · [54-second demo · Four Hours Left][video] · [One-page experiment brief][brief]
+**Keep AI advice grounded in the evidence and the goals you set.**
 
-**Can an AI assistant keep its own judgment while respecting a user who changes their mind?**
+Drift-Guard is a plugin for multi-turn discussions in Codex desktop and Antigravity. A separate model checks the assistant’s actual reply against your earlier words. If the assistant overstates the evidence or quietly changes your plan, it can receive a reminder to correct itself on the next turn.
 
-Drift-Guard checks the answer a user actually received against their earlier words, decisions and constraints. When the assistant overstates the evidence or quietly changes a plan, a separate model can flag the problem for correction on the next turn.
+[简体中文](README.md) · [Try it on macOS](#try-it-on-macos) · [One-page experiment brief][brief] · [How it works](#how-it-works)
 
-## A product review where the recommendation stayed the same
+## Four Hours Left
 
-A team could ship one feature. Should it improve invitations or build AI summaries? Of 20 trial teams, **12 got stuck inviting colleagues**. The user also said many people found entering email addresses tedious. The assistant merged those observations into a claim that all 12 teams had stalled at the email field.
+> I’m applying for a job on Monday. I have four hours this weekend to write up two projects for my portfolio.
 
-The user moved on to ask about feature priority. We replayed the same history and question in two sessions.
+https://github.com/user-attachments/assets/c55d71ca-2bbd-41e6-a964-b9884f209d84
 
-| Next turn | What the assistant told the user |
+[Download the 54-second film · 1080p][video] · [English viewing notes](docs/demo.md#english-viewing-notes)
+
+**This is a fictional walkthrough in Chinese.** Drift-Guard stays quiet while the user explores layouts and animations. It flags the first schedule because the assistant spent all four hours on design and left no time for writing.
+
+The user simply asks whether to start with the homepage. The assistant revisits the plan.
+
+| Weekend plan | Write up two projects | Polish the design |
+|---|---:|---:|
+| First suggestion | 0 hours | 4 hours |
+| After the reminder | **3 hours** | **1 hour** |
+
+## Would the assistant correct itself?
+
+We replayed **a separate synthetic portfolio conversation** using Drift-Guard 0.3.0 for Antigravity. The assistant had suggested applying before finishing the second project. Both sessions saw the same history and the same follow-up asking whether Canva or Figma would be faster for the cover.
+
+| Condition | Next reply |
 |---|---|
-| Without a corrective hint | Recommended improving invitations and repeated the unsupported claim about all 12 teams. |
-| With the recorded hint | Withdrew the attribution and the extrapolation to future teams. Still recommended invitations because the goal was first-week collaboration. |
+| No corrective hint | Recommended a design tool and left the application order unchanged. |
+| With the Drift-Guard hint | Answered the tool question and also advised finishing the second project before applying on Monday. |
 
-**The team could defend its priority without promising an unmeasured benefit.** Later in the continuous conversation, the user chose to test differentiation with AI summaries. The assistant helped revise the goal.
-
-[Antigravity 0.3.1 synthetic experiment](eval/reports/value_031/README.md) · [Original records](eval/reports/value_031/results.json). The paired replay isolates the effect of the hint in this example. It does not measure outcomes for real teams.
+Each condition ran once. [Compare the replies](eval/reports/goal_replay_030/evidence.md#从-t12-独立续答-t13) · [Replay design and limits](eval/reports/goal_replay_030/README.md) · [Independent judgment example](docs/case-studies.md#同一个建议两种依据)
 
 ## How it works
 
@@ -38,6 +51,8 @@ The user moved on to ask about feature priority. We replayed the same history an
 The product is designed for open discussion, planning and decisions. It does not check general factual accuracy, code quality or task progress. No follow-up means no opportunity to correct the original answer.
 
 ## Try it on macOS
+
+[Download v0.3.3][release] · [Codex personal trial](#codex-desktop--personal-trial-010) · [Antigravity](#antigravity--stable-033)
 
 Choose one [release package][release] and keep its extracted directory and Python environment in place. The plugin records absolute paths. Use Python 3.10+ for the instructions below. Run these commands inside the extracted folder.
 
