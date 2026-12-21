@@ -6,29 +6,22 @@
 
 [English architecture diagram](docs/assets/architecture.en.svg)
 
-![Codex 和 Antigravity 通过不同宿主事件采集与送达，中间复用 v2 复核逻辑。](docs/assets/architecture.svg)
+![完整对话和有效记忆进入独立裁判，程序分别处理记忆更新与干预，下一轮主助手根据最新意图纠正。](docs/assets/architecture.svg)
 
-## 两个宿主，共用一套判决与账本
+## 一次判决，两条独立路径
 
-| 模块 | Codex 个人试用 0.1.0 | Antigravity 0.3.3 |
+以“社区剧场说可以帮忙转交申请”为例。助手将它改写成“已转交，排期确认中”。裁判把实际回答与原话对照，识别出两处没有依据的进展。此时没有新的用户决定要写入，仍然可以发出纠偏建议。[本次实际判决与下一答](eval/reports/codex_desktop_once/results.json)
+
+| 路径 | 要解决的问题 | 程序负责的检查 |
 |---|---|---|
-| 启用 | 项目级 Hook，指定对话内的 `DG 开启` | MCP 工具按会话启用 |
-| 捕获问答 | UserPromptSubmit 暂存输入，Stop 配对实际回复，Interrupt 清理未完成输入 | Stop 读取宿主对话中最后的完整问答 |
-| 裁判 | 独立的 Codex CLI 进程，GPT-6.2 Sol Low | 常驻 ACP 进程，每轮独立会话，默认 Helium Medium |
-| 送达 | 下一条普通输入的 UserPromptSubmit 返回 `additionalContext` | PreInvocation 或 MCP 领取 |
-| 本地记录 | 每个项目的个人版目录，项目路径与会话共同定位 | Antigravity 的 v2 会话目录 |
+| 更新记忆 | 什么值得在下一轮继续使用？ | 候选变更必须能定位到来源、说话人和有效版本。某一项拒绝写入，其他独立事项仍可提交 |
+| 决定干预 | 当前还有什么实质偏差需要纠正？ | 根据影响和用户知情必要性选择静默、内部调整或显性更正。过期、已领取的建议不重发 |
 
-### Codex 适配层
-
-[安装器](codex_personal.py)为选定项目写入三个 Hook。用户手动信任后，[适配器](adapters/codex_personal.py)只处理绑定目录的主会话。仅认独立控制消息，未启用时不保存普通问答。控制消息不发给裁判。开启后按会话、轮次和代次配对，避免串话、重复派发或在关闭后写回旧结果。
-
-[Codex 审计进程](adapters/codex_sol.py)接手工作锁，复用 v2 的串行队列、上下文组装、判决校验与领取策略。它在临时目录调用 Codex CLI，禁用自身 Hook 和工具扩展，使用 JSON Schema 约束输出。处理完当前队列即退出。移除项目时撤销运行标记，之前已发出的请求无法撤回。
-
-[一次桌面链路验证](eval/reports/codex_desktop_once/README.md)使用了预设错误与专用测试入口。个人版另用本地替身验证启停和送达。两项证据分开报告。
+反过来，用户明确把开放日从周末改为周三时，账本需要更新。助手已经照新安排回答，就可以保持静默。[试用中的改选记录](eval/reports/final_033/fresh.json)
 
 ## 一轮对话如何运行
 
-以下按 Antigravity v2 的实际时序展开，Codex 的入口差异见上表。
+下表用 Antigravity 的一次对话说明各阶段。两个宿主的接入差异见[宿主与配置](#宿主与配置)。
 
 | 时点 | 发生什么 | 可以检查的实现 |
 |---|---|---|
@@ -78,6 +71,24 @@ Antigravity 的 [ACP 连接](core/acp.py)按活跃对话复用进程，每次复
 [查看状态](docs/antigravity-release.md#查看状态)只能说明已记录任务的情况。无法从开关推断每轮都经过复核，也无法发现宿主从未提交的对话轮次。
 
 ## 宿主与配置
+
+### 两个接入方式
+
+| 模块 | Codex 个人试用 0.1.0 | Antigravity 0.3.3 |
+|---|---|---|
+| 启用 | 项目级 Hook，指定对话内的 `DG 开启` | MCP 工具按会话启用 |
+| 捕获问答 | UserPromptSubmit 暂存输入，Stop 配对实际回复，Interrupt 清理未完成输入 | Stop 读取宿主对话中最后的完整问答 |
+| 裁判 | 独立的 Codex CLI 进程，GPT-6.2 Sol Low | 常驻 ACP 进程，每轮独立会话，默认 Helium Medium |
+| 送达 | 下一条普通输入的 UserPromptSubmit 返回 `additionalContext` | PreInvocation 或 MCP 领取 |
+| 本地记录 | 每个项目的个人版目录，项目路径与会话共同定位 | Antigravity 的 v2 会话目录 |
+
+### Codex 适配层
+
+[安装器](codex_personal.py)为选定项目写入三个 Hook。用户手动信任后，[适配器](adapters/codex_personal.py)只处理绑定目录的主会话。仅认独立控制消息，未启用时不保存普通问答。控制消息不发给裁判。开启后按会话、轮次和代次配对，避免串话、重复派发或在关闭后写回旧结果。
+
+[Codex 审计进程](adapters/codex_sol.py)接手工作锁，复用 v2 的串行队列、上下文组装、判决校验与领取策略。它在临时目录调用 Codex CLI，禁用自身 Hook 和工具扩展，使用 JSON Schema 约束输出。处理完当前队列即退出。移除项目时撤销运行标记，之前已发出的请求无法撤回。
+
+[一次桌面链路验证](eval/reports/codex_desktop_once/README.md)使用了预设错误与专用测试入口。个人版另用本地替身验证启停和送达。两项证据分开报告。
 
 Codex 个人版使用 [codex_personal.py](codex_personal.py) 单独配置。Antigravity 版使用 `--target antigravity --with-hooks --v2 --pin-agy-judge`。固定的是插件裁判 Helium Medium，主助手的选择由宿主保留。直接运行 MCP、其他宿主或自定义模型的审计时序可能不同。
 

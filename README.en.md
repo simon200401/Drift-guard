@@ -1,6 +1,6 @@
 # Drift-Guard
 
-[中文](README.md) · **English** · [Download v0.3.3][release] · [78-second demo][video] · [One-page experiment brief][brief]
+[中文](README.md) · **English** · [Download v0.3.3][release] · [72-second demo][video] · [One-page experiment brief][brief]
 
 **Can an AI assistant keep its own judgment while respecting a user who changes their mind?**
 
@@ -23,9 +23,9 @@ The user moved on to ask about feature priority. We replayed the same history an
 
 ## How it works
 
-![Codex and Antigravity capture turns differently. A shared review process checks evidence and decides whether to deliver a hint on the next turn.](docs/assets/architecture.en.svg)
+![The independent judge reads the latest exchange and the ledger. Separate checks govern memory updates and intervention on the next turn.](docs/assets/architecture.en.svg)
 
-A separate judge proposes a verdict and memory edits in one call. Code checks source quotes and versions, discards obsolete suggestions and allows each hint to be claimed at most once. The assistant checks the latest request before correcting its answer. An explicit change of direction belongs to the user.
+**A decision can be remembered without interrupting the user.** In one call, the judge checks evidence and intent and proposes memory edits. Code validates the source quotes and versions before writing to the ledger. A separate policy drops stale hints and allows each suggestion to be claimed at most once. The assistant checks the latest request before correcting its answer. An explicit change of direction belongs to the user.
 
 ## What the evidence supports
 
@@ -84,5 +84,5 @@ Restart the host and ask it to enable Drift-Guard for a new conversation. The ch
 [Core implementation](core/v2) · [Host adapters](adapters) · [Evaluation methods](docs/evaluation.md) · [Video notes](docs/demo.md)
 
 [release]: https://github.com/simon200401/Drift-guard/releases/tag/v0.3.3
-[video]: https://github.com/simon200401/Drift-guard/releases/download/v0.3.3/Drift-Guard-Demo.mp4
+[video]: https://github.com/simon200401/Drift-guard/releases/download/v0.3.3/Drift-Guard-Dialogue.mp4
 [brief]: docs/briefs/Drift-Guard-Experiment-en.pdf

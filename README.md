@@ -1,6 +1,6 @@
 # Drift-Guard · 立场守护
 
-**简体中文** · [English](README.en.md) · [78 秒演示](docs/demo.md) · [一页实验复盘](docs/briefs/Drift-Guard-Experiment-zh.pdf) · [下载正式发布包](https://github.com/simon200401/Drift-guard/releases/tag/v0.3.3)
+**简体中文** · [English](README.en.md) · [72 秒演示](docs/demo.md) · [一页实验复盘](docs/briefs/Drift-Guard-Experiment-zh.pdf) · [下载正式发布包](https://github.com/simon200401/Drift-guard/releases/tag/v0.3.3)
 
 **在多轮决策中，AI 如何既保持独立判断，又尊重用户不断变化的意图？**
 
@@ -34,9 +34,9 @@ Drift-Guard 是一款面向多轮决策讨论的 AI 纠偏插件，支持 Codex 
 
 ## 系统架构
 
-![Codex 与 Antigravity 分别采集问答，复用 v2 记忆、审计与程序校验，通过各自的宿主事件送达建议。](docs/assets/architecture.svg)
+![独立裁判对照本轮问答与版本化账本。记忆更新需核验原话，干预建议需检查时效，只有仍有效的建议进入下一轮。](docs/assets/architecture.svg)
 
-**模型负责判断，程序负责校验。** 独立裁判在一次调用中判断偏差并提出记忆更新。程序核验引文与版本，过滤过期建议，同一建议最多送达一次。[架构说明][design] · [为何保留用户原话][memory]
+**更新记忆和发出提醒可以分开决定。** 独立裁判在一次调用中检查判断依据与讨论目标，同时提出记忆更新。程序核对原话再写入账本。仍有必要纠正时，才把有效建议交给下一轮助手。[架构说明][design] · [为何保留用户原话][memory]
 
 **代价与局限**　快速追问可能增加等待，用户直接离开就没有补救机会。[产品边界](docs/product.md) · [文档导航](docs/README.md)
 
