@@ -2,7 +2,7 @@
 
 [首页](../README.md) · [文档导航](README.md) · [案例复盘](case-studies.md) · [历次实验索引](evaluation-history.md)
 
-[中文单页 PDF](briefs/Drift-Guard-Experiment-zh.pdf) · [English brief](briefs/Drift-Guard-Experiment-en.pdf) · [桌面演示与数据来源](demo.md)
+[中文单页 PDF](briefs/Drift-Guard-Experiment-zh.pdf) · [English brief](briefs/Drift-Guard-Experiment-en.pdf) · [产品演示与实验记录](demo.md)
 
 **先看用户拿到的下一答。** 它有没有纠正会改变行动的错误？有没有回答新问题？解释、可转发的正文和结尾有没有引入新的断言？再回查判决与送达。原生助手自己也能修正时，要把这次结果计为双方都能做到。
 

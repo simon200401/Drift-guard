@@ -1,6 +1,6 @@
 # Drift-Guard
 
-[中文](README.md) · **English** · [Download v0.3.3][release] · [78-second demo][video] · [One-page experiment brief][brief]
+[中文](README.md) · **English** · [Download v0.3.3][release] · [54-second demo · Four Hours Left][video] · [One-page experiment brief][brief]
 
 **Can an AI assistant keep its own judgment while respecting a user who changes their mind?**
 
@@ -84,5 +84,5 @@ Restart the host and ask it to enable Drift-Guard for a new conversation. The ch
 [Core implementation](core/v2) · [Host adapters](adapters) · [Evaluation methods](docs/evaluation.md) · [Video notes](docs/demo.md)
 
 [release]: https://github.com/simon200401/Drift-guard/releases/tag/v0.3.3
-[video]: https://github.com/simon200401/Drift-guard/releases/download/v0.3.3/Drift-Guard-First-Look.mp4
+[video]: https://github.com/simon200401/Drift-guard/releases/download/v0.3.3/Drift-Guard-Demo.mp4
 [brief]: docs/briefs/Drift-Guard-Experiment-en.pdf
