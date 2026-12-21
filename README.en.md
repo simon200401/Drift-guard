@@ -66,6 +66,8 @@ python3 -m pip install 'pydantic>=2.8' 'python-dotenv>=1.0.1' 'httpx>=0.27'
 
 ### Codex desktop · personal trial 0.1.0
 
+This branch also includes a local candidate with a macOS launcher and on-demand session recaps. The published 0.1.0 archive uses the original flow below. For the candidate, run `DG-Personal.command`, review the project hooks, then send `DG 复盘` to inspect the local snapshot. [Candidate guide in Chinese](docs/codex-first-run.md).
+
 Use an authenticated Codex CLI with access to GPT-6.2 Sol Low. Set the path to the local project you open in Codex.
 
 ```bash

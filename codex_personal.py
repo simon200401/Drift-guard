@@ -14,7 +14,7 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from adapters.codex_personal import EVENTS, digest
+from adapters.codex_personal import EVENTS, digest  # noqa: E402
 
 ADAPTER = ROOT / "adapters/codex_personal.py"
 
@@ -63,12 +63,11 @@ def config(path):
 
 
 def groups(project, data, cli):
+    entry = ["hook"] if getattr(sys, "frozen", False) else ["-I", "-B", str(ADAPTER)]
     command = shlex.join(
         [
             sys.executable,
-            "-I",
-            "-B",
-            str(ADAPTER),
+            *entry,
             "--project",
             str(project),
             "--data",
@@ -97,7 +96,7 @@ def check(project):
         raise ValueError("Codex CLI 路径已变更。请先移除再重新安装。")
     for name, entry in groups(project, data, cli).items():
         if cfg["hooks"].get(name, []).count(entry) != 1:
-            raise ValueError("项目 Hook 与当前运行目录或解释器不一致。未覆盖。")
+            raise ValueError("本项目已绑定其他版本或 Hook 已被编辑。未覆盖。可先用原版关闭，再按指南移除并重装。")
     print(f"项目已配置 · {project}\nGPT-6.2 Sol Low · {cli}\n独立数据目录 · {data}")
     total = 0
     for record in (data / "v2/sessions").glob("*.json"):
@@ -119,6 +118,7 @@ def install(project):
     if any(
         name in json.dumps(cfg)
         for name in (
+            "Drift-Guard-Personal",
             "codex_once.py",
             "codex_personal.py",
             "codex_project.py",
@@ -185,7 +185,7 @@ def remove(project):
                 rows.remove(entry)
                 if not rows:
                     cfg["hooks"].pop(name)
-        if "codex_personal.py" in json.dumps(cfg):
+        if any(mark in json.dumps(cfg) for mark in ("codex_personal.py", "Drift-Guard-Personal")):
             raise ValueError("已停止派发。项目内的个人版命令被手动改过，请核对后移除。")
         if path.read_bytes() != raw:
             raise ValueError("已停止派发。配置正在被修改，请稍后再次移除。")
@@ -194,15 +194,55 @@ def remove(project):
     print(f"已移除此项目的个人版，保留原有记录于 {data}。重新安装默认关闭。")
 
 
+def review(project, session=None):
+    """Open only a snapshot explicitly requested from this project's ledger."""
+    from adapters.personal_review import code, snapshot, summary
+    from core.v2.store import Store
+
+    _, private = paths(project)
+    binding = private / "binding.json"
+    if not binding.is_file():
+        raise ValueError("此项目未配置。可先选择「配置项目」。")
+    identifier = json.loads(binding.read_text())["id"]
+    if len(identifier) != 32 or not all(c in "0123456789abcdef" for c in identifier):
+        raise ValueError("无效的项目绑定。")
+    data = private / identifier
+    if data.is_symlink() or not (data / "installed").is_file():
+        raise ValueError("此项目绑定已失效。")
+    store = Store(data)
+    items = store.sessions()
+    if not items:
+        print("此项目还没有守护记录。请在新对话发送 DG 开启，再完成一轮问答。")
+        return
+    if session:
+        choices = [row for row in items if code(row["session_id"]) == session]
+        if len(choices) != 1:
+            raise ValueError("此项目没有对应的唯一复盘编号。")
+        state = store.read(choices[0]["session_id"])
+        print(summary(state))
+        print(snapshot(state, data))
+        return
+    print("用对话中 DG 复盘 返回的编号选择。详情含原话，请勿直接分享。")
+    for row in items:
+        print(f'{code(row["session_id"])}   {row["turns"]} 条记录')
+    print("复盘编号留空可返回。")
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["install", "check", "remove"])
+    parser.add_argument("action", choices=["install", "check", "remove", "review"])
     parser.add_argument("project", type=Path)
+    parser.add_argument("--session", help="本项目中的复盘编号")
     ns = parser.parse_args()
+    if ns.session and ns.action != "review":
+        parser.error("--session 仅用于 review")
     project = ns.project.expanduser().resolve()
     try:
-        {"install": install, "check": check, "remove": remove}[ns.action](project)
+        if ns.action == "review":
+            review(project, ns.session)
+        else:
+            {"install": install, "check": check, "remove": remove}[ns.action](project)
     except (OSError, ImportError, KeyError, ValueError, TypeError) as exc:
         print(f"操作未完成。{exc}", file=sys.stderr)
         return 1

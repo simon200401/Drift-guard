@@ -38,6 +38,8 @@ https://github.com/user-attachments/assets/c55d71ca-2bbd-41e6-a964-b9884f209d84
 
 ## 如何试用
 
+**Codex 本地候选版** · [双击安装与会话复盘](docs/codex-first-run.md)。已发布的 0.1.0 包仍使用原来的安装步骤，不含本分支的复盘功能。
+
 先选一个 **macOS 本机项目**，用一段不含敏感信息的讨论试用。普通 ChatGPT 聊天暂未接入。
 
 | 使用环境 | 配置完成后 |

@@ -187,15 +187,9 @@ def dispatch(store, sid, generation):
         try:
             with store.worker_lock(sid, generation) as lock:
                 fd = lock.fileno()
-                cmd = [
-                    sys.executable,
-                    "-I",
-                    "-B",
-                    str(Path(__file__).resolve()),
-                    sid,
-                    generation,
-                    str(fd),
-                ]
+                entry = (["worker"] if getattr(sys, "frozen", False)
+                         else ["-I", "-B", str(Path(__file__).resolve())])
+                cmd = [sys.executable, *entry, sid, generation, str(fd)]
                 try:
                     proc = subprocess.Popen(
                         cmd,
@@ -223,10 +217,14 @@ def dispatch(store, sid, generation):
             return "active"
 
 
-if __name__ == "__main__":
+def run_worker():
     sid, generation, fd = sys.argv[1:]
     if os.environ.get("DRIFT_GUARD_CODEX_PERSONAL") != "1":
         raise SystemExit("Use the project adapter")
     home = Path(os.environ["DRIFT_GUARD_HOME"])
     client = SolJudge(os.environ["DRIFT_GUARD_CODEX_BINARY"], home)
     Store(home).drain(sid, generation, client, inherited=os.fdopen(int(fd), "ab"))
+
+
+if __name__ == "__main__":
+    run_worker()

@@ -31,3 +31,4 @@ eval/reports/*/per_convo/
 /eval/reports/*/three-way.html
 /eval/reports/smoke_v0_before_calib/
 /eval/reports/goal_replay_030/candidate.patch
+.dg-venv/

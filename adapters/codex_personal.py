@@ -17,7 +17,8 @@ sys.path.insert(0, str(ROOT))
 OPEN = "DG 开启"
 CLOSE = "DG 关闭"
 STATUS = "DG 状态"
-COMMANDS = {OPEN, CLOSE, STATUS}
+REVIEW = "DG 复盘"
+COMMANDS = {OPEN, CLOSE, STATUS, REVIEW}
 EVENTS = {"UserPromptSubmit": 15, "Stop": 5, "Interrupt": 3}
 CONTROL = "这是当前会话的 DG 控制命令，已由本机 Hook 处理。请仅转述下面的状态，不调用工具或旧版立场守护技能。\n"
 
@@ -60,7 +61,7 @@ def status(state):
         info += "尚未验证实际模型请求。"
     if state.enabled:
         info += "单独发送 DG 关闭 可停用。"
-    return info
+    return info + " 发送 DG 复盘 查看本机记录。"
 
 
 def close(store, sid):
@@ -96,6 +97,16 @@ def process(packet, project, store, dispatch, *, deadline, available=True):
     # Inactive ordinary turns have no per-thread filesystem writes.
     if not store.files.exists(digest(sid)) and cmd not in COMMANDS:
         return {}
+    # A recap reads one atomically published snapshot, never waits on the Judge
+    # and never joins the pairing or one-shot claim paths.
+    if cmd == REVIEW:
+        from adapters.personal_review import reply
+
+        try:
+            snapshot = store.read(sid)
+        except FileNotFoundError:
+            snapshot = None
+        return extra(CONTROL + reply(snapshot, store.files.sessions_dir.parent.parent))
     pair = store.files.hook_state_dir / (sid + ".pair")
     with store.files.lock(sid + "-pair"):
         try:
@@ -129,7 +140,7 @@ def process(packet, project, store, dispatch, *, deadline, available=True):
                 store.start(sid)
                 return extra(
                     CONTROL
-                    + "DG 已为本对话开启。从下一轮起，问答、近期历史和有效记忆将交给 Codex CLI 的 GPT-6.2 Sol Low 复核，消耗账号额度并在本机保存。单独发送 DG 状态 或 DG 关闭。"
+                    + "DG 已为本对话开启。从下一轮起，问答、近期历史和有效记忆将交给 Codex CLI 的 GPT-6.2 Sol Low 复核，消耗账号额度并在本机保存。发送 DG 状态 查看进度，DG 复盘 在本机生成含对话原文的报告，DG 关闭 停用。"
                 )
             if not state or not state.enabled:
                 return {}
@@ -244,7 +255,7 @@ def main():
     )
 
 
-if __name__ == "__main__":
+def run_hook():
     try:
         result = main()
     except Exception as exc:
@@ -253,3 +264,7 @@ if __name__ == "__main__":
             "systemMessage": "DG 本次处理失败，守护状态未确认。请检查安装或暂停项目守护。"
         }
     print(json.dumps(result, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    run_hook()
