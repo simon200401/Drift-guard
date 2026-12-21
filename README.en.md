@@ -2,7 +2,7 @@
 
 **Keep AI advice grounded in the evidence and the goals you set.**
 
-Drift-Guard is a plugin for multi-turn discussions in Codex desktop and Antigravity. A separate model checks the assistant’s actual reply against your earlier words. If the assistant overstates the evidence or quietly changes your plan, it can receive a reminder to correct itself on the next turn.
+Drift-Guard is a plugin for multi-turn decisions with AI. A separate model checks the assistant’s actual reply against your earlier words. If the assistant overstates the evidence or quietly changes your plan, it can receive a reminder to correct itself on the next turn.
 
 [简体中文](README.md) · [Try it on macOS](#try-it-on-macos) · [One-page experiment brief][brief] · [How it works](#how-it-works)
 
@@ -52,9 +52,17 @@ The product is designed for open discussion, planning and decisions. It does not
 
 ## Try it on macOS
 
+**[DeepSeek Harness and Kimi Work prerelease](https://github.com/simon200401/Drift-guard/releases/tag/desktop-trial-v0.1.0)** · [Setup guide in Chinese](docs/desktop-trial.md) · [Desktop evidence](docs/desktop-evidence.md)
+
+On Apple Silicon, extract the ZIP and open `DG-Desktop.command`. Select DeepSeek Harness or Kimi Work. For Kimi Work, also install the plugin from the Personal tab and select it in a new task. You need a signed-in Codex CLI with access to GPT-6.2 Sol Low. No separate Python installation is required.
+
+Send `DG 开启` to opt in, `DG 状态` to check progress, `DG 复盘` for a local recap, and `DG 关闭` to stop. Once enabled, the judge receives conversation text and relevant memory, which can consume account quota. Local records are plain text. The trial is not notarized. The two synthetic delivery checks did not establish a correction benefit.
+
+### Codex and Antigravity packages
+
 [Download v0.3.3][release] · [Codex personal trial](#codex-desktop--personal-trial-010) · [Antigravity](#antigravity--stable-033)
 
-Choose one [release package][release] and keep its extracted directory and Python environment in place. The plugin records absolute paths. Use Python 3.10+ for the instructions below. Run these commands inside the extracted folder.
+For Codex or Antigravity, choose one [release package][release] and keep its extracted directory and Python environment in place. The plugin records absolute paths. Use Python 3.10+ for the instructions below. Run these commands inside the extracted folder.
 
 ```bash
 python3 -m venv .venv
