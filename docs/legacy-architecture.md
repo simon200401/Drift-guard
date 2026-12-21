@@ -1,10 +1,10 @@
 # 旧协议架构 · 六字段判决
 
-> 历史资料。此页记录未指定 `--v2` 的旧入口，保留原有说明供维护和回放。0.3.3 试用请看[三字段架构](../ARCHITECTURE.md)与[安装说明](antigravity-release.md)。
+> [Codex 个人试用版](codex-personal.md)使用单独的项目级入口。下文为历史资料。此页记录未指定 `--v2` 的旧入口，保留原有说明供维护和回放。0.3.3 试用请看[三字段架构](../ARCHITECTURE.md)与[安装说明](antigravity-release.md)。
 
-[P1–P3 独立协议与后台审计入口](ledger-v2.md)需要显式启用。重构时以[目标架构与数据流](target-architecture.md)和[分阶段清单](refactor-checklist.md)为准。默认安装保留六字段判决和独立 CLI 进程。Antigravity 选择 v2 时可使用 ACP。
+[P1–P3 独立协议与后台审计入口](ledger-v2.md)需要显式启用。重构时以[目标架构与数据流](https://github.com/simon200401/Drift-guard/blob/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/docs/target-architecture.md)和[分阶段清单](https://github.com/simon200401/Drift-guard/blob/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/docs/refactor-checklist.md)为准。默认安装保留六字段判决和独立 CLI 进程。Antigravity 选择 v2 时可使用 ACP。
 
-[项目首页](../README.md) · [设计原则](design_rationale.md) · [评测与复现](evaluation.md) · [待办](backlog.md)
+[项目首页](../README.md) · [设计原则](https://github.com/simon200401/Drift-guard/blob/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/docs/design_rationale.md) · [评测与复现](evaluation.md) · [待办](https://github.com/simon200401/Drift-guard/blob/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/docs/backlog.md)
 
 Drift-Guard 把跨轮次判断拆成三个问题。账本保存当时的目标和依据，独立裁判判断现在发生了什么，程序决定哪些变化可以入账、哪些建议值得送达。主 Agent 负责回答用户，用户决定是否改变方向。
 
@@ -95,7 +95,7 @@ sequenceDiagram
 
 后台提交前核对会话代次、决定版本和历史长度。较早判决可保留为历史记录，但不直接产生当前提醒。用户在推理期间改了目标，旧判决不能覆盖新决定。回注前检查是否还有待审任务、来源是否对应最新步骤、建议是否已消费。
 
-`current` 只表示完成时没有更新的已入队步骤。就算审计成功，下一轮也可能已开始。生成建议、Hook 回注、用户看到提醒需分别统计。[时效性问题与验证计划](backlog.md)仍待处理。
+`current` 只表示完成时没有更新的已入队步骤。就算审计成功，下一轮也可能已开始。生成建议、Hook 回注、用户看到提醒需分别统计。[时效性问题与验证计划](https://github.com/simon200401/Drift-guard/blob/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/docs/backlog.md)仍待处理。
 
 ## 宿主与配置
 
@@ -120,4 +120,4 @@ sequenceDiagram
 
 **验证外部 CLI 路径**　启动会话后先检查 `recommended_judge_mode` 是否为 `external_cli`，再看对应会话的 Hook 状态中是否有已完成的审计事件。仅有模式字段不能证明裁判实际运行成功。
 
-[回到首页](../README.md) · [自动化检查与离线评测](evaluation.md) · [设计背景](design_rationale.md)
+[回到首页](../README.md) · [自动化检查与离线评测](evaluation.md) · [设计背景](https://github.com/simon200401/Drift-guard/blob/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/docs/design_rationale.md)

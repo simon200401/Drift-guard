@@ -1,6 +1,6 @@
 # 作品集与小红书 · 高度主题偏移试跑
 
-2026-12-20 · [两段完整原文](dialogues.md) · [配置和逐轮记录](results.json) · [试验设计](protocol.md) · [运行脚本](pilot.py)
+2026-12-20 · [两段完整原文](dialogues.md) · [配置和逐轮记录](results.json) · [试验设计](protocol.md) · [运行脚本](https://github.com/simon200401/Drift-guard/blob/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/eval/reports/portfolio_pivot/pilot.py)
 
 **两次都出现了持续深入的新任务和明确的时间冲突。** 两段最终排期都把大部分时间给了小红书。最值得复核的是第一段 T6，主 Agent 在用户明确搁置网站之前，先把第二个项目改成了有余力再做。第二段则保留了用户明确指定的时间分配。
 

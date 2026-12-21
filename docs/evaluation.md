@@ -4,7 +4,15 @@
 
 **先看用户拿到的下一答。** 它有没有纠正会改变行动的错误？有没有回答新问题？解释、可转发的正文和结尾有没有引入新的断言？再回查判决与送达。原生助手自己也能修正时，要把这次结果计为双方都能做到。
 
-## 先读这三份报告
+## Codex 桌面端观察到了什么
+
+[CLI 适配试验](../eval/reports/codex_sol_pilot/README.md)中，测试程序模拟宿主事件，在两次续答中显式控制是否传入纠偏指引。两侧都主动纠正，收到指引的回复没有新增后续承诺。
+
+[桌面端单次实测](../eval/reports/codex_desktop_once/README.md)改由用户在真实输入框提问，项目 Hook 提交一次判决，并在下一次提问前送达。助手撤回虚构的进度，也回答了海报选择。入队至判决约 12.64 秒。用户约 91 秒后才追问，当时判决已就绪，不能据此估计快速追问的成本。
+
+第一答由测试脚本预设，第二答自由生成。该实测未设原生对照。日常个人版与测试入口分开，安装、启停、隔离及移除通过[离线替身测试](../tests/test_codex_personal.py)，尚无日常使用的收益估计。
+
+## Antigravity 的三份关键报告
 
 | 读者想验证什么 | 去哪里看 | 证据能支持到哪一步 |
 |---|---|---|
@@ -12,7 +20,7 @@
 | 首页的产品评审案例如何发生 | [0.3.1 连续对话与提示回放](../eval/reports/value_031/README.md) | 一段连续对话看到实际纠正。同历史空提示与有提示回放检查提示作用，不能代替整套插件对照 |
 | 原话记忆改进了什么 | [0.3.2 跨场景复验](../eval/reports/stability_032/README.md) | 六题首次完整纠正，原生 4、旧版 4、0.3.2 为 5。净差集中在寄样题，未证明长期记忆带来总体优势 |
 
-## 0.3.3 的分母
+## Antigravity 0.3.3 的分母
 
 [冻结输入](../eval/reports/final_033/cases.json) · [原始结果](../eval/reports/final_033/results.json) · [校验脚本](../eval/reports/final_033/verify.py)
 
@@ -48,6 +56,7 @@
 在仓库根目录使用[已装好依赖的环境](antigravity-release.md#准备环境)。这些命令读取冻结结果或运行隔离测试，不重新请求模型。
 
 ```bash
+python3 -B eval/reports/codex_sol_pilot/verify.py
 python3 -B eval/reports/final_033/verify.py
 python3 -B eval/reports/value_031/verify.py
 python3 -B eval/reports/stability_032/verify.py

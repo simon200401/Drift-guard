@@ -1,6 +1,6 @@
 # 当 AI 参与决策，哪些偏差值得纠正？
 
-[首页](../README.md) · [文档导航](README.md) · [案例复盘](case-studies.md) · [试用](antigravity-release.md)
+[首页](../README.md) · [文档导航](README.md) · [案例复盘](case-studies.md) · [Codex 试用](codex-personal.md) · [Antigravity 试用](antigravity-release.md)
 
 产品经理让 AI 起草评审发言时，通常已经讨论过几轮。用户说了哪些事实、助手提出了哪些推断、双方决定了什么，可能只差几个字。把“愿意帮忙”写成“已经在办”，就足以改变收件人的预期。
 
@@ -31,7 +31,7 @@
 
 - 如果用户上一答就复制离开，系统来不及纠正。对外承诺仍需核对。
 - 检查可能增加等待。没有提醒也可能是审计失败、尚未完成或结果过期。
-- 审计涉及对话原文和相关记忆。请先了解[数据范围与安装条件](antigravity-release.md)，再决定对哪条会话启用。
+- 审计涉及对话原文和相关记忆。请先了解 [Codex](codex-personal.md) 或 [Antigravity](antigravity-release.md) 的数据范围与安装条件，再决定对哪条会话启用。
 
 ## 什么才算有价值
 

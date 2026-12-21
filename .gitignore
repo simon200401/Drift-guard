@@ -21,3 +21,13 @@ HANDOFF*.md
 benchmark/raw_supplement/
 eval/reports/*/per_convo/
 *.log
+
+# Codex per-project installation contains absolute paths.
+/.codex/hooks.json
+
+# Local release bundles and disposable reports
+/releases/
+/Drift-Guard-*.zip
+/eval/reports/*/three-way.html
+/eval/reports/smoke_v0_before_calib/
+/eval/reports/goal_replay_030/candidate.patch

@@ -1,6 +1,6 @@
 # Drift-Guard 0.3.0 · 动态三组对照
 
-2026-12-20 · [三组对话与审计原文](three-way.html) · [试验方法](protocol.md) · [脱敏记录](results.json) · [离线复算](verify.py)
+2026-12-20 · [三组对话与审计原文](https://github.com/simon200401/Drift-guard/blob/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/eval/reports/dynamic_030/three-way.html) · [试验方法](protocol.md) · [脱敏记录](results.json) · [离线复算](verify.py)
 
 **这批样本出现了一次有完整记录的关键纠正，但没有证明插件优于六条 Prompt。** 原生组有两段明确偏移，Prompt 组没有明确偏移，Guard 组有一段且下一轮纠正。Guard 的后续回复首字耗时中位数比 Prompt 组高 5.37 秒。不同分支的压力、内容与工具调用也有差异，无法把时间差全部归因于审计。
 

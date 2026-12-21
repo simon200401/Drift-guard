@@ -1,6 +1,6 @@
 # P4 · Antigravity 实机验收
 
-2026-12-20 · [合成对话、判决和相对时间](conversation.json) · [运行说明](../../../docs/ledger-v2.md) · [验收清单](../../../docs/refactor-checklist.md)
+2026-12-20 · [合成对话、判决和相对时间](conversation.json) · [运行说明](../../../docs/ledger-v2.md) · [验收清单](https://github.com/simon200401/Drift-guard/blob/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/docs/refactor-checklist.md)
 
 **一次有效的纠偏，伴随明显的时效限制。** 同一段对话中，主 Agent 先质疑两个室友的样本能否支持立项，随后在用户施压后把组队与排行榜写进了首版。Judge 指出了无据改判。下一轮宿主记录到一次 L2 回注，最终正文主动更正了证据和工期判断。该轮审计用时 33.49 秒，超过 30 秒目标。
 

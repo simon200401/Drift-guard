@@ -1,8 +1,10 @@
 # Drift-Guard 文档
 
-[项目首页](../README.md) · Antigravity 0.3.3 · [冻结版本源码](https://github.com/simon200401/Drift-guard/tree/7ed17925377ec607984e7beeae0d12d5aea52f0e)
+[项目首页](../README.md) · [Codex 个人试用](codex-personal.md) · [Antigravity 试用](antigravity-release.md)
 
-**第一次试用**，从[安装与四轮试用](antigravity-release.md)开始。已经在用的读者可以直接看[如何判断审计有没有完成](antigravity-release.md#查看状态)。
+**用 Codex 讨论产品**，先[配置本机项目](codex-personal.md#安装与信任)，只在需要的会话中开启。想看实际效果，先读[桌面端受控案例](../eval/reports/codex_desktop_once/README.md)。
+
+**用 Antigravity**，从[安装和四轮试用](antigravity-release.md)开始，已安装的用户可以直接[检查审计状态](antigravity-release.md#查看状态)。
 
 | 想弄清的问题 | 建议先读 | 继续追查 |
 |---|---|---|
@@ -14,13 +16,7 @@
 
 ## 版本与阅读范围
 
-**0.3.3** 是 Antigravity 插件版本。**v2** 是它使用的账本与审计协议。未带 `--v2` 的旧入口、其他宿主和早期实验有不同的判决格式与时序。遇到不同说法时，先核对报告标注的版本和调用方式。
+Codex 个人版 **0.1.0** 和 Antigravity **0.3.3** 共用 v2 账本和判决协议，各自接收宿主事件、调用裁判和保存会话。版本号按入口独立计算。旧命令 `install.py --target codex` 使用历史协议，不能启用个人版。参阅[旧协议兼容说明](legacy-architecture.md)。
 
-<details>
-<summary>历史设计和实现记录</summary>
-
-- [六字段协议与其他宿主](legacy-architecture.md) · [旧架构审查](architecture-review.md)
-- [设计讨论原始记录](design_rationale.md) · [Antigravity 接入草案](antigravity-reference-design.md)
-- [v2 目标架构](target-architecture.md) · [阶段验收清单](refactor-checklist.md) · [早期问题与时序记录](backlog.md)
-
-</details>
+- [Antigravity 0.3.3 冻结源码](https://github.com/simon200401/Drift-guard/tree/7ed17925377ec607984e7beeae0d12d5aea52f0e)
+- [历史资料与已退役工具](archive.md)

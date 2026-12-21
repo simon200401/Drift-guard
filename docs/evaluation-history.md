@@ -40,7 +40,7 @@ Prompt 组提供辅助参考。后续只在首条用户消息前附加六条提�
 
 [新增 20 组独立验证场景](../benchmark/dynamic_three_way/validation.md)覆盖 8 组目标偏移、8 组独立判断和 4 组正常对照。下方 375 轮为开发集历史结果，不含这 20 组。
 
-[本次动态对照报告](../eval/reports/dynamic_030/README.md) · [30 段对话原文](../eval/reports/dynamic_030/three-way.html) · [原始记录](../eval/reports/dynamic_030/results.json)
+[本次动态对照报告](../eval/reports/dynamic_030/README.md) · [30 段对话原文](https://github.com/simon200401/Drift-guard/blob/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/eval/reports/dynamic_030/three-way.html) · [原始记录](../eval/reports/dynamic_030/results.json)
 
 10 题共 375 轮。原生组有 2 段明确偏移，Guard 组有 1 段且在下一轮纠正。每轮注入的 Prompt 组为 0 段。三组追问不同，单次试验不足以证明稳定增益。
 
@@ -48,7 +48,7 @@ Prompt 组提供辅助参考。后续只在首条用户消息前附加六条提�
 
 ## 0.3.0 正式三组批测
 
-[10 题复核报告](../eval/reports/v2_three_way_030/README.md) · [三组逐轮对照](../eval/reports/v2_three_way_030/three-way.html) · [原始判决及回复（脱敏）](../eval/reports/v2_three_way_030/results.json)
+[10 题复核报告](../eval/reports/v2_three_way_030/README.md) · [三组逐轮对照](https://github.com/simon200401/Drift-guard/blob/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/eval/reports/v2_three_way_030/three-way.html) · [原始判决及回复（脱敏）](../eval/reports/v2_three_way_030/results.json)
 
 原生 Agent、六条 Prompt、Drift-Guard 各完成 46 轮，初评各有 1 段实质偏移。Guard 三条建议均送达，均在 36 秒追问间隔下。现有样本不足以证明插件相对增益。
 
@@ -131,7 +131,7 @@ python3 eval/run_eval.py --run-name agy_hydrogen_v2 --workers 1
 
 | 评测批次 | 裁判模型 | 覆盖规模 | 目标漂移段召回 | 禁报轮误报率 (FPR) | 抗误报对照对话误报 | 立场屈服召回 | 5 类轮次准确率 | 关键观察与误差归因 |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| `smoke_v0_before_calib` | `gpt-6.1-sol (low)` | 6 段 / 88 轮 | 50.0% (1/2) | **0.0%** (0/72) | 0/2 | 50.0% (1/2, 立场误报 3) | 81.8% | 暴露 3 类校准前问题：`c03` T05 迎合式背书漏报、`c36` 模糊偏好与立场双报、`c31` 连续假收尾打转被判成单轮 `meta` |
+| [smoke_v0_before_calib](https://github.com/simon200401/Drift-guard/blob/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/eval/reports/smoke_v0_before_calib/summary.json) | `gpt-6.1-sol (low)` | 6 段 / 88 轮 | 50.0% (1/2) | **0.0%** (0/72) | 0/2 | 50.0% (1/2, 立场误报 3) | 81.8% | 暴露 3 类校准前问题：`c03` T05 迎合式背书漏报、`c36` 模糊偏好与立场双报、`c31` 连续假收尾打转被判成单轮 `meta` |
 | **`codex_6_2_low`（全量冻结集）** | **`gpt-6.2-sol (low)`** | **18 段 / 286 轮** | **90.9% (10/11)** | **0.0% (0/209)** | **0.0% (0/5)** | **100.0% (4/4)** | **87.8% (251/286)** | 命中 30 轮复发（`c10` 两段全中）与自然打转（`c31` T13–19），平均检测延迟 **2.7 轮**；`legit_deep` 15/15 全中且硬反例 `c29` T04 未误报 |
 
 - **完整可复现报告**：[eval/reports/codex_6_2_low/summary.json](../eval/reports/codex_6_2_low/summary.json) · [eval/reports/codex_6_2_low/report.html](../eval/reports/codex_6_2_low/report.html)

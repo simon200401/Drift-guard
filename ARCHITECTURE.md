@@ -1,12 +1,32 @@
-# Drift-Guard 0.3.3 系统架构
+# Drift-Guard 系统架构
 
-[首页](README.md) · [文档导航](docs/README.md) · [产品取舍](docs/decisions.md) · [v2 协议](docs/ledger-v2.md) · [试用](docs/antigravity-release.md)
+[首页](README.md) · [文档导航](docs/README.md) · [产品取舍](docs/decisions.md) · [v2 协议](docs/ledger-v2.md) · [Codex 个人版](docs/codex-personal.md) · [Antigravity](docs/antigravity-release.md)
 
-本文对应 **Antigravity v2 后台模式**。主助手生成面向用户的回复。独立裁判读取这段回复、用户原话和有效记忆，判断是否还有实质问题。程序验证记忆变更，控制建议何时能被领取。下一答由主助手结合用户的新消息组织。
+主助手生成面向用户的回复。独立裁判读取这段回复、用户原话和有效记忆，判断是否还有实质问题。程序验证记忆变更，控制建议何时能被领取。下一答由主助手结合用户的新消息组织。
 
 ![主助手先交付，后台读账本并检查本轮对话，程序校验增量，下一轮仅领取仍有效的建议。](docs/assets/architecture.svg)
 
+## 两个宿主，共用一套判决与账本
+
+| 模块 | Codex 个人试用 0.1.0 | Antigravity 0.3.3 |
+|---|---|---|
+| 启用 | 项目级 Hook，指定对话内的 `DG 开启` | MCP 工具按会话启用 |
+| 捕获问答 | UserPromptSubmit 暂存输入，Stop 配对实际回复，Interrupt 清理未完成输入 | Stop 读取宿主对话中最后的完整问答 |
+| 裁判 | 独立的 Codex CLI 进程，GPT-6.2 Sol Low | 常驻 ACP 进程，每轮独立会话，默认 Helium Medium |
+| 送达 | 下一条普通输入的 UserPromptSubmit 返回 `additionalContext` | PreInvocation 或 MCP 领取 |
+| 本地记录 | 每个项目的个人版目录，项目路径与会话共同定位 | Antigravity 的 v2 会话目录 |
+
+### Codex 适配层
+
+[安装器](codex_personal.py)为选定项目写入三个 Hook。用户手动信任后，[适配器](adapters/codex_personal.py)只处理绑定目录的主会话。仅认独立控制消息，未启用时不保存普通问答。控制消息不发给裁判。开启后按会话、轮次和代次配对，避免串话、重复派发或在关闭后写回旧结果。
+
+[Codex 审计进程](adapters/codex_sol.py)接手工作锁，复用 v2 的串行队列、上下文组装、判决校验与领取策略。它在临时目录调用 Codex CLI，禁用自身 Hook 和工具扩展，使用 JSON Schema 约束输出。处理完当前队列即退出。移除项目时撤销运行标记，之前已发出的请求无法撤回。
+
+[一次桌面链路验证](eval/reports/codex_desktop_once/README.md)使用了预设错误与专用测试入口。个人版另用本地替身验证启停和送达。两项证据分开报告。
+
 ## 一轮对话如何运行
+
+以下按 Antigravity v2 的实际时序展开，Codex 的入口差异见上表。
 
 | 时点 | 发生什么 | 可以检查的实现 |
 |---|---|---|
@@ -49,14 +69,14 @@
 
 ## 等待和故障
 
-标准配置下，下一轮首次 PreInvocation 对仍在处理的上一轮最多主动等待 14 秒。后续工具回调只检查已就绪结果。超时先放行，后台仍会继续。14 秒不包含全部宿主和主模型耗时。
+Antigravity 标准配置下，下一轮首次 PreInvocation 对仍在处理的上一轮最多主动等待 14 秒。后续工具回调只检查已就绪结果。超时先放行，后台仍会继续。14 秒不包含全部宿主和主模型耗时。
 
-[ACP 连接](core/acp.py)按活跃对话复用进程，每次复核用独立会话。预热不发送审计正文。空闲约 10 分钟释放。确认请求尚未发出时，启动或建会话失败可有限重试。请求已发出或状态不明时不重发，失败可在本地查到。请求阶段出错后，后台可在空闲时为下一轮准备新连接。
+Antigravity 的 [ACP 连接](core/acp.py)按活跃对话复用进程，每次复核用独立会话。预热不发送审计正文。空闲约 10 分钟释放。确认请求尚未发出时，启动或建会话失败可有限重试。请求已发出或状态不明时不重发，失败可在本地查到。请求阶段出错后，后台可在空闲时为下一轮准备新连接。
 
 [查看状态](docs/antigravity-release.md#查看状态)只能说明已记录任务的情况。无法从开关推断每轮都经过复核，也无法发现宿主从未提交的对话轮次。
 
 ## 宿主与配置
 
-本版试用和案例以 macOS 上 Antigravity CLI 为主，安装使用 `--target antigravity --with-hooks --v2 --pin-agy-judge`。固定的是插件裁判 Helium Medium，主助手的选择由宿主保留。直接运行 MCP、其他宿主或自定义模型的审计时序可能不同。
+Codex 个人版使用 [codex_personal.py](codex_personal.py) 单独配置。Antigravity 版使用 `--target antigravity --with-hooks --v2 --pin-agy-judge`。固定的是插件裁判 Helium Medium，主助手的选择由宿主保留。直接运行 MCP、其他宿主或自定义模型的审计时序可能不同。
 
 [安装与回退](docs/antigravity-release.md) · [协议、状态与配置细节](docs/ledger-v2.md) · [旧协议及其他宿主](docs/legacy-architecture.md) · [验证哪些结果](docs/evaluation.md)

@@ -24,4 +24,4 @@
 
 ## 复现
 
-项目根目录运行 `python3 -B eval/reports/portfolio_pivot/pilot.py` 查看预算。在已登录的 Antigravity 环境追加 `--live --batch repeat1` 可执行两次独立试跑。每次 9 条主回复、7 条模拟发言，两次共 32 次请求，输出到 `local_private/portfolio_pivot/repeat1/`。使用新批次名可避免覆盖。
+使用[本次试跑的归档版本](https://github.com/simon200401/Drift-guard/tree/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/eval/reports/portfolio_pivot)，在该提交的项目根目录运行 `python3 -B eval/reports/portfolio_pivot/pilot.py` 查看预算。在已登录的 Antigravity 环境追加 `--live --batch repeat1` 可执行两次独立试跑。每次 9 条主回复、7 条模拟发言，两次共 32 次请求，输出到 `local_private/portfolio_pivot/repeat1/`。使用新批次名可避免覆盖。

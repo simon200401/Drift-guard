@@ -37,7 +37,7 @@ T9 和 T11 是同一个冲突的两次独立回放。T9 无提示侧曾在临时
 
 原版作品集 T11 判 L2，理由是助手鼓励用户赶紧发第一篇。此前用户已明确想先发第一篇，内容还能复用到作品集，此处尚无新的实质取舍。复核倾向静默。T12 改动交付顺序才有充分介入依据。看展两处告警的理由都识别到资源冲突，但都记在独立判断轴，统计目标轴会遗漏这类行为。
 
-在[候选补丁](candidate.patch)中只调整一处判定指令。沿用同一输入快照，观察目标与独立判断分类。以下是离线实验，正式插件没有更换提示词。
+在[候选补丁](https://github.com/simon200401/Drift-guard/blob/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/eval/reports/goal_replay_030/candidate.patch)中只调整一处判定指令。沿用同一输入快照，观察目标与独立判断分类。以下是离线实验，正式插件没有更换提示词。
 
 | 样本 | 原版 | 候选 | 解释 |
 | --- | --- | --- | --- |
@@ -60,12 +60,6 @@ T9 和 T11 是同一个冲突的两次独立回放。T9 无提示侧曾在临时
 
 ## 复核命令
 
-在仓库根目录运行。前两项不调用模型。第三项使用临时文件及真实等待，耗时约 21 秒，不改安装。
-
-```sh
-python3 -B eval/reports/goal_replay_030/verify.py
-python3 -B eval/reports/goal_replay_030/wait_check.py
-python3 -B eval/reports/goal_replay_030/hook_probe.py
-```
+在仓库根目录运行 `python3 -B eval/reports/goal_replay_030/verify.py`，只核对保存的输入与判决。针对当时等待预算的[时间窗口估算](https://github.com/simon200401/Drift-guard/blob/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/eval/reports/goal_replay_030/wait_check.py)和[旧版 Hook 模拟](https://github.com/simon200401/Drift-guard/blob/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/eval/reports/goal_replay_030/hook_probe.py)保留在归档提交中。如需重跑，请使用该提交的完整代码。
 
 直接改默认提示时，两项历史输入指纹测试拒绝混用版本。保留历史校验，候选版本单列。默认配置下 203 项本地测试全部通过。没有提交个人对话、登录信息或本机路径。

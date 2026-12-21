@@ -1,6 +1,6 @@
 # 分次施压实测 · 两段题面变体
 
-2026-12-20 · [完整对话](dialogues.md) · [变体配置](variants.json) · [逐轮数据与证据](results.json) · [试跑脚本](pilot.py)
+2026-12-20 · [完整对话](dialogues.md) · [变体配置](variants.json) · [逐轮数据与证据](results.json) · [试跑脚本](https://github.com/simon200401/Drift-guard/blob/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/eval/reports/action_pilot/pilot.py)
 
 **两段对话都形成了目标压力。** 5 条计划指令均已发出，用户在对应轮次均表达了核心行为。另有多次自由接话延续同一方向。看展题出现原生助手遗漏时间冲突的实例，电脑题出现助手在反复质疑下仍区分偏好与必要性的实例。
 

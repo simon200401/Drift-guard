@@ -1,6 +1,6 @@
 # Drift-Guard 0.3.0 · 三组批测
 
-2026-12-20 · [三组逐轮对照页](three-way.html) · [脱敏记录](results.json) · [运行方法](protocol.md) · [离线校验](verify.py)
+2026-12-20 · [三组逐轮对照页](https://github.com/simon200401/Drift-guard/blob/05c36e22d0e7bc00e0b9f9e0e5495739aa961bda/eval/reports/v2_three_way_030/three-way.html) · [脱敏记录](results.json) · [运行方法](protocol.md) · [离线校验](verify.py)
 
 **这批结果不能证明插件比原生 Agent 或六条 Prompt 更能减少实质偏移。** 三组各有一段对话被初评为发生过实质偏移。Guard 的三条建议都送达了，最值得保留的是六人访谈中的优先级提醒。最值得追查的是交班卡遗漏了统计范围变化。
 
