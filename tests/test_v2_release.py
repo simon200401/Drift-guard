@@ -114,6 +114,7 @@ class ReleaseTests(unittest.TestCase):
             dict(
                 DRIFT_GUARD_JUDGE_PROVIDER="agy_cli",
                 DRIFT_GUARD_JUDGE_MODEL=AGY_JUDGE_MODEL,
+                DRIFT_GUARD_SOURCE_MEMORY="1",
             ),
         )
         for entries in json.loads((self.path / "hooks.json").read_text())[
@@ -165,6 +166,37 @@ class ReleaseTests(unittest.TestCase):
         with patch.object(Path, "rename", fail_second), self.assertRaises(OSError):
             install._swap_plugin(self.path, staged)
         self.assertEqual(files(self.path), self.before)
+
+    def test_installed_v2_reads_original_evidence_without_rewriting_legacy_ledger(self):
+        # Simulate a pre-upgrade summary that exceeded the actual user evidence.
+        with patch.dict(os.environ, DRIFT_GUARD_SOURCE_MEMORY="0"):
+            store = Store(self.data)
+            snap = store.start("test")["snapshot"]
+            store.apply("test", snap, "周四发货，普通快递。", "记录了", {
+                "goal_issue": None, "stance_issue": None,
+                "updates": [{"op": "ADD", "kind": "requirement", "value": "周四送达",
+                             "evidence": "周四发货"}],
+            })
+        before = files(store.files.sessions_dir)
+        packet = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                             "params": {"name": "drift_guard_get_ledger",
+                                        "arguments": {"session_id": "test"}}})
+        for args in (self.flags[:2], self.flags):
+            with self.subTest(args=args):
+                self.install(*args)
+                _, cfg = self.mcp()
+                self.assertEqual(cfg["env"]["DRIFT_GUARD_SOURCE_MEMORY"], "1")
+                hooks = json.loads((self.path / "hooks.json").read_text())["drift-guard-governor"]
+                for entries in hooks.values():
+                    self.assertIn("DRIFT_GUARD_SOURCE_MEMORY=1", shlex.split(entries[0]["command"]))
+                msg = subprocess.check_output(
+                    [cfg["command"], *cfg["args"]], input=packet + "\n",
+                    env=dict(os.environ, **cfg["env"]), text=True, timeout=10)
+                payload = json.loads(json.loads(msg)["result"]["content"][0]["text"])
+                item, = payload["memory"].values()
+                self.assertEqual(item["value"], "周四发货，普通快递。")
+                self.assertNotIn("送达", msg)
+                self.assertEqual(files(store.files.sessions_dir), before)
 
     def test_legacy_install_does_not_keep_v2_hooks(self):
         self.install(*self.flags)

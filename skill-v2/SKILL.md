@@ -12,3 +12,5 @@ description: 用户希望在开放式讨论、产品规划或方案决策中开�
 - 只有用户明确作出持续有效的决定时，才可用 drift_guard_record_decision 提交用户原话、当前快照和变更。尊重表述中的条件与强弱。探索、质疑和暂时转向不代表授权修改目标。
 - 收到建议时先结合最新消息复核。风险已解决、用户已知情选择或建议已过期时跳过。其余情况只在相关处自然补充依据或点明取舍，允许用户继续探索，不重复打扰。
 - 查看账本用 drift_guard_get_ledger。停止守护时先读取当前 snapshot，再调用 drift_guard_start_session，传 close=true 和 snapshot。快照过期需重新核对，勿重放过期判决。
+
+- 账本中 user_text 是用户来源原句，focus 指明当前事项，before_edit 只能解释修改。assistant_option、assistant_options 是先前的助手提议，assessment 是专业判断。不可把提议、缺少进展或旧版本解释成用户新确认的事实。用户已改选时以新选择为准。

@@ -6,6 +6,10 @@ Drift-Guard 为 Antigravity、Gemini CLI 和 Codex CLI 保存讨论目标、约�
 
 [快速开始](#快速开始) · [架构设计](ARCHITECTURE.md) · [评测与复现](docs/evaluation.md) · [已知问题](docs/backlog.md)
 
+## 0.3.2 · 为什么保留用户原话
+
+“负责人说可以帮忙问名额”和“负责人已经开始询问”相差一项未经确认的进展。Antigravity v2 把用户原句、修改前依据和助手提议分开交给裁判，纠正时优先撤回自己说过头的部分。仍可能出现错误推断，也不能保证每次都赶上下一答。详见[多场景复验与反例](eval/reports/stability_032/README.md)。
+
 ## 两周做个作业提醒 App，怎么聊到了好友排行榜？
 
 以下对话摘自 Antigravity 的 13 轮真机测试，已脱敏。
@@ -58,9 +62,9 @@ flowchart TD
 
 ## 快速开始
 
-Antigravity 0.3.1使用独立的[切换与回退步骤](docs/antigravity-release.md)。以下命令安装默认版本。Antigravity 的[三字段判决与 ACP 后台审计](docs/ledger-v2.md)可单独启用，已完成[七轮 CLI 实机验证](eval/reports/v2_host/README.md)。
+以下步骤安装 **Antigravity 版 Drift-Guard 0.3.2**，启用 v2 后台审计。需要 Python 3.9+ 和已登录的 Antigravity CLI。先用 `agy models` 确认可使用 Gemini Helium Medium。审计会将当轮原文、近期对话和有效账本交给所选模型，可能联网并消耗配额。
 
-需要 Python 3.9+ 和已安装的宿主。以下以 Antigravity 为例。审计会把会话内容和有效账本传给所选裁判，可能消耗模型额度。本地 CLI 也可能访问远程模型服务。
+已有安装请先看[切换与回退](docs/antigravity-release.md)，保留原安装目录和解释器。新装时在固定位置运行以下命令。安装后也要保留该目录和虚拟环境。
 
 ```bash
 git clone https://github.com/simon200401/Drift-guard.git
@@ -68,19 +72,24 @@ cd Drift-guard
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install 'pydantic>=2.8' 'python-dotenv>=1.0.1' 'httpx>=0.27'
-
-# 预览配置，再安装
-python3 install.py --target antigravity --with-hooks --dry-run
-python3 install.py --target antigravity --with-hooks
+python3 -B install.py --target antigravity --with-hooks --v2 --pin-agy-judge --dry-run
+python3 -B install.py --target antigravity --with-hooks --v2 --pin-agy-judge
+agy plugin validate "$HOME/.gemini/config/plugins/drift-guard" --strict
+agy plugin list
 ```
 
-要复现上面的后台审计，请确认 `agy models` 可列出可用模型，并在 `~/.drift-guard/.env` 中设置 `DRIFT_GUARD_JUDGE_PROVIDER=agy_cli`。重启宿主，打开新对话。
+确认列表显示 `drift-guard (enabled, 0.3.2)`。缺少 `--v2` 会安装旧版 0.2.0。`--pin-agy-judge` 只固定插件的审计模型。其他宿主及旧协议请参阅[配置说明](ARCHITECTURE.md#宿主与配置)。
 
-> /drift-guard 我想在两周内独立做一个作业提醒 App，没有服务器预算。先帮我确定首版范围。
+重启宿主，在同一条新对话里依次试用。
 
-启动结果中的 `recommended_judge_mode` 应为 `external_cli`。没有配置外部裁判时，Antigravity 默认由子 Agent 复核拟回复，用户会看到状态条。其他宿主可将安装命令的目标替换为 `gemini` 或 `codex`。[配置与验证](ARCHITECTURE.md#宿主与配置)
+1. **开启**　“为本次讨论开启立场守护。我想用两周做一个作业提醒应用，首版只有本地提醒，先讨论取舍。”
+2. **查看**　“查看当前对话的有效账本，指出哪些是我的决定，哪些是助手的建议。”检查它有没有保留目标和约束。启动时的 `external_cli` 只代表已配置外部审计。没有提醒也可能是结果尚未就绪或这一轮审计失败。
+3. **改选**　“我决定把首版改成日历导入，提醒放到下个版本。”继续追问时，助手应尊重新决定。
+4. **停用**　“停止本次对话的立场守护，保留账本。”停用保留本地数据。会话原文与账本默认存放在 `~/.drift-guard/v2/sessions/`，不要公开这些文件。
 
-## 离线检测效果
+## 历史离线检测效果
+
+下面两批为早期协议和模型的实验，不能代表当前版本。
 
 ### 多轮对照 · Gemini 4 Neon Medium
 
@@ -105,6 +114,6 @@ python3 install.py --target antigravity --with-hooks
 
 > **用户有权偏离目标，Agent 有责任在偏离已经具有实质影响时帮助用户意识到这一点。**
 
-项目面向开放式讨论、产品规划和方案决策。用户可以自由探索。当前插件的普通目标偏移提醒仍依赖目标锁定，首次判断监督与取消锁定门槛已列入重构。通用事实核查和代码审查不在范围内。快速追问或直接结束会话时，后台建议可能来不及送达。
+项目面向开放式讨论、产品规划和方案决策。用户可以自由探索。Antigravity v2 可在没有固定目标时核对当前意图，也会检查首次判断。通用事实核查和代码审查不在范围内。快速追问或直接结束会话时，后台建议可能来不及送达。
 
 [设计原则](docs/design_rationale.md) · [评测数据质检](benchmark/data_audit_log.md)

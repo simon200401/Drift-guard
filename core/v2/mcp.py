@@ -7,7 +7,7 @@ from ..store import detect_judge_mode, make_default_judge_client
 from . import AGY_JUDGE_MODEL
 from .engine import new_turn
 from .policy import AXES
-from .prompts import SYSTEM, context
+from .prompts import audit_system, context
 from .schemas import Change, Verdict
 from .store import Store, summary
 from .worker import background_mode, dispatch
@@ -164,7 +164,7 @@ class ToolHandler:
                 if any(t.status in ("pending", "running") for t in state.turns):
                     raise ValueError("Earlier audit outstanding")
                 result.update(
-                    system=SYSTEM,
+                    system=audit_system(),
                     context=context(state, new_turn(state, user, assistant)),
                 )
             return result

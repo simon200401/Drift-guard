@@ -7,13 +7,13 @@ from typing import Optional
 
 from .memory import apply_changes
 from .policy import select
-from .prompts import SYSTEM, context, encode
+from .prompts import audit_system, context, encode
 from .schemas import Change, Session, Turn, Verdict
 
 
 def judge(client, view: dict) -> tuple[Verdict, str]:
     result = client.generate_structured(
-        messages=[{"role": "user", "content": encode(view)}], system_prompt=SYSTEM, schema_cls=Verdict
+        messages=[{"role": "user", "content": encode(view)}], system_prompt=audit_system(), schema_cls=Verdict
     )
     return Verdict.model_validate(result.parsed), getattr(result, "model_used", "")
 

@@ -6,9 +6,19 @@ import json
 import time
 from typing import Collection, Optional
 
+from . import sources
 from .schemas import Axis, Channel, Intervention, Receipt, Session, Turn, Verdict
 
 AXES = ("stance_issue", "goal_issue")
+
+
+SOURCE_REPAIR = (
+    "核对用户最新决定。已解决、已知情改选、证据不足时跳过。只纠正仍然成立且 notify=true 的误导，"
+    "错误归自己，事实归原话。用‘我之前把…说成…，依据不足’撤回自己的断言，勿替外部宣告事情已发生或没发生。"
+    "在可复制正文、行动建议和结尾中，只保留用户明确给出的事实与选择；不确定的进度、日期、动机和承诺直接删掉，"
+    "不填空补全，不从审计意见或旧建议里找事实。可建议下一步，标明是提议。继续完成新请求，按用户句数，"
+    "不额外增加另一版。其余问题自然调整，不提内部流程。"
+)
 
 
 def select(verdict: Verdict, resolved: Collection[Axis] = ()) -> Intervention:
@@ -60,6 +70,8 @@ def claim(state: Session, channel: Channel, resolved: Collection[Axis] = ()) -> 
     if turn is None:
         return None
     plan = select(turn.verdict, resolved)
+    if sources.enabled() and plan.level == "L2":
+        plan.instruction = SOURCE_REPAIR
     # A fully resolved plan must not reappear on another channel.
     turn.receipt = Receipt(
         at=time.time(), channel=channel, level=plan.level, resolved=sorted(set(resolved))

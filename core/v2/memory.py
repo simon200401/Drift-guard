@@ -2,55 +2,13 @@
 
 from __future__ import annotations
 
-import re
 from collections import defaultdict
 from typing import Optional
 from uuid import uuid4
 
+from . import sources
+from .sources import quoted
 from .schemas import Change, Rejection, Revision, Session, Turn
-
-
-def _plain(text: str) -> str:
-    return re.sub(r"\*\*([^*\n]+)\*\*|`([^`\n]+)`", lambda m: m[1] or m[2], text)
-
-
-def _span(text: str, part: str, cursor: int) -> int:
-    """Avoid accepting the 5 in 15, or a direct negation cut off at a quote boundary."""
-    pos = text.find(part, cursor)
-    while pos >= 0:
-        end = pos + len(part)
-        before = text[pos - 1 : pos] if pos else ""
-        after = text[end : end + 1]
-        partial_number = (part[0].isdigit() and before.isdigit()) or (
-            part[-1].isdigit() and after.isdigit()
-        )
-        if not partial_number and not text.endswith(("不", "不要", "禁止", "不得"), 0, pos):
-            return pos
-        pos = text.find(part, pos + 1)
-    return -1
-
-
-def quoted(evidence: str, text: str) -> bool:
-    """Match ordered spans; never normalize away negations, numbers or qualifiers."""
-    q = _plain(evidence.strip())
-    text = _plain(text)
-    if not q.strip():
-        return False
-    if _span(text, q, 0) >= 0:
-        return True
-    parts = re.split(r"……|\.{3}", q)
-    if len(parts) < 2:
-        return False
-    cursor = 0
-    for part in parts:
-        part = part.strip()
-        if len(part) < 4:
-            return False
-        pos = _span(text, part, cursor)
-        if pos < 0:
-            return False
-        cursor = pos + len(part)
-    return True
 
 
 class Rejected(ValueError):
@@ -112,6 +70,15 @@ def _revision(
     else:
         raise Rejected("quote_not_found")
 
+    if kind != "stance" and not remove and sources.enabled():
+        prev = next((h for h in view["history"] if h["turn"] == source - 1), None)
+        preceding = prev["assistant"] if prev else ""
+        if turn.status == "decision" and source > 1:
+            preceding = session.turns[source - 2].assistant
+        value = sources.user_value(user, quote, value, preceding)
+        if not value:
+            raise Rejected("quote_not_found")
+
     return Revision(
         id=old.id if old else uuid4().hex[:16],
         version=old.version + 1 if old else 1,
@@ -129,6 +96,7 @@ def _revision(
 
 def apply_changes(session: Session, turn: Turn, view: dict, changes: list[Change]) -> None:
     """Same-target edits are a unit. A newer explicit change wins over a backfill."""
+    source_mode = sources.enabled()
     active = session.active()
     groups = defaultdict(list)
     for i, d in enumerate(changes):
@@ -182,6 +150,7 @@ def apply_changes(session: Session, turn: Turn, view: dict, changes: list[Change
                     x
                     for x in (*active.values(), *staged)
                     if (x.kind, x.value, x.basis) == (r.kind, r.value, r.basis)
+                    and (not source_mode or sources.same_subject(x, r))
                 ),
                 None,
             )

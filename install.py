@@ -255,16 +255,20 @@ def install_antigravity(
             ],
         }
     }
-    if pin_agy_judge:
-        if not v2 or not with_hooks:
-            raise ValueError("A pinned Judge requires Antigravity v2 with hooks")
-        env = {"DRIFT_GUARD_JUDGE_PROVIDER": "agy_cli", "DRIFT_GUARD_JUDGE_MODEL": AGY_JUDGE_MODEL}
+    if pin_agy_judge and (not v2 or not with_hooks):
+        raise ValueError("A pinned Judge requires Antigravity v2 with hooks")
+    if v2:
+        # One setting for MCP and both hooks; the worker inherits it. Direct
+        # protocol users and historical evaluations keep their previous defaults.
+        env = {"DRIFT_GUARD_SOURCE_MEMORY": "1"}
+        if pin_agy_judge:
+            env.update(DRIFT_GUARD_JUDGE_PROVIDER="agy_cli", DRIFT_GUARD_JUDGE_MODEL=AGY_JUDGE_MODEL)
+            print(f"  Plugin only: agy_cli / {AGY_JUDGE_MODEL} overrides inherited Judge settings.")
         mcp_cfg["mcpServers"]["drift-guard"]["env"] = env
         prefix = shlex.join(["env", *(f"{k}={v}" for k, v in env.items())])
         for entries in hooks_cfg["drift-guard-governor"].values():
             for entry in entries:
                 entry["command"] = prefix + " " + entry["command"]
-        print(f"  Plugin only: agy_cli / {AGY_JUDGE_MODEL} overrides inherited Judge settings.")
     # Reinstalling the legacy protocol must not leave a v2 Stop hook behind.
     prior = plugin_dir / "mcp_config.json"
     replace_bundle = v2

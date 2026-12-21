@@ -142,7 +142,8 @@ def validate_release(folder):
 
     manifest = json.loads((folder / "plugin.json").read_text())
     server = json.loads((folder / "mcp_config.json").read_text())["mcpServers"]["drift-guard"]
-    env = {"DRIFT_GUARD_JUDGE_PROVIDER": "agy_cli", "DRIFT_GUARD_JUDGE_MODEL": JUDGE_MODEL}
+    env = {"DRIFT_GUARD_JUDGE_PROVIDER": "agy_cli", "DRIFT_GUARD_JUDGE_MODEL": JUDGE_MODEL,
+           "DRIFT_GUARD_SOURCE_MEMORY": "1"}
     if (
         manifest["version"] != PLUGIN_VERSION
         or server.get("env") != env

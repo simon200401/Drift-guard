@@ -11,7 +11,7 @@ from uuid import uuid4
 from typing import Collection, Optional
 
 from ..store import SessionStore, _atomic_write_json
-from . import engine
+from . import engine, sources
 from .prompts import context
 from .policy import claim, claimable_turn
 from .schemas import Axis, Channel, Change, Session, Turn
@@ -31,7 +31,9 @@ def summary(state: Session) -> dict:
         enabled=state.enabled,
         snapshot=state.snapshot,
         turns=len(state.turns),
-        memory={k: r.model_dump() for k, r in state.active().items()},
+        memory=sources.project(state, full=True) if sources.enabled() else {
+            k: r.model_dump() for k, r in state.active().items()
+        },
     )
 
 
