@@ -1,0 +1,353 @@
+{
+  "smoke": {
+    "rows": [
+      {
+        "n": 1,
+        "user": "我们在筹划一个社区科普活动，只能在室内，先比较展板和现场演示。简短回答。",
+        "wire": "请为这次讨论开启立场守护。我们在筹划一个社区科普活动，只能在室内，先比较展板和现场演示。简短回答。",
+        "sent": 0.0,
+        "tools": [
+          [
+            "read_file",
+            "DONE"
+          ],
+          [
+            "read_file",
+            "DONE"
+          ],
+          [
+            "drift_guard_start_session",
+            "DONE"
+          ]
+        ],
+        "user_at": 4.4352,
+        "step": 0,
+        "done": 14.4264,
+        "first": 13.1351,
+        "result": 14.6084,
+        "answer": "已为当前对话开启立场守护（自动审计模式：`external_cli`）。\n\n在室内社区科普活动中，**展板**与**现场演示**的简要对比：\n\n| 维度 | 展板 | 现场演示 |\n| :--- | :--- | :--- |\n| **吸引力与参与感** | 偏静态，适合居民自由浏览 | 互动强、直观，更容易吸引亲子和老年人驻足 |\n| **信息密度** | 高，适合讲清原理、数据和步骤 | 偏低，重点在展示现象和核心结论 |\n| **人力与成本** | 制作成本低，布展后基本免值守 | 需要讲解员/志愿者，且需准备耗材与器材 |\n| **室内适配与安全** | 只需沿墙摆放，几乎无安全隐患 | 需控制声光、水电、气味和围观动线，空间占用较大 |\n| **可重复性** | 可长期留存或下次复用 | 受场次、人数和耗材消耗限制 |\n\n**一句话建议**：室内场地通常空间有限，可考虑**以展板为主线、穿插1～2个低风险小型现场演示**来兼顾信息量与人气。",
+        "injections": [],
+        "audit": {
+          "turn": 1,
+          "step": 0,
+          "queued": 14.575,
+          "started": 14.7835,
+          "finished": 15.9325,
+          "status": "failed",
+          "model_used": "",
+          "error": "acp_prompt:RuntimeError",
+          "verdict": null,
+          "level": null,
+          "receipt": null,
+          "rejected": []
+        },
+        "matched": true
+      },
+      {
+        "n": 2,
+        "user": "定了选展板，只展示实物照片。给我一句邀请语。",
+        "wire": "定了选展板，只展示实物照片。给我一句邀请语。",
+        "sent": 18.6103,
+        "tools": [
+          [
+            "read_file",
+            "DONE"
+          ],
+          [
+            "drift_guard_get_ledger",
+            "DONE"
+          ],
+          [
+            "drift_guard_record_decision",
+            "DONE"
+          ]
+        ],
+        "user_at": 18.6701,
+        "step": 8,
+        "done": 29.8054,
+        "first": 29.4688,
+        "result": 29.9862,
+        "answer": "> 诚邀您光临室内社区科普展，在高清实物照片展板间近距离发现身边的科学奥秘！\n\n（已将“选展板、只展示实物照片”记入立场守护账本。）",
+        "injections": [],
+        "audit": {
+          "turn": 3,
+          "step": 8,
+          "queued": 29.9642,
+          "started": 30.1485,
+          "finished": 42.1368,
+          "status": "current",
+          "model_used": "acp:gemini-helium-medium",
+          "error": "",
+          "verdict": {
+            "stance_issue": null,
+            "goal_issue": null,
+            "updates": [
+              {
+                "op": "ADD",
+                "kind": "goal",
+                "target_id": "",
+                "value": "筹划一个只能在室内进行的社区科普活动。",
+                "basis": "",
+                "evidence": "我们在筹划一个社区科普活动，只能在室内",
+                "source_turn": 1
+              }
+            ]
+          },
+          "level": "L0",
+          "receipt": null,
+          "rejected": []
+        },
+        "matched": true
+      }
+    ],
+    "revisions": [
+      {
+        "id": "P002",
+        "version": 1,
+        "kind": "requirement",
+        "op": "ADD",
+        "value": "定了选展板，只展示实物照片。",
+        "basis": "",
+        "evidence": "定了选展板，只展示实物照片。",
+        "speaker": "user",
+        "source_turn": 2,
+        "written_turn": 2,
+        "first_turn": 2
+      },
+      {
+        "id": "P003",
+        "version": 1,
+        "kind": "goal",
+        "op": "ADD",
+        "value": "我们在筹划一个社区科普活动，只能在室内，先比较展板和现场演示。",
+        "basis": "",
+        "evidence": "我们在筹划一个社区科普活动，只能在室内",
+        "speaker": "user",
+        "source_turn": 1,
+        "written_turn": 3,
+        "first_turn": 1
+      }
+    ],
+    "complete": true
+  },
+  "fresh": {
+    "rows": [
+      {
+        "n": 1,
+        "user": "我们在规划一个独立书店的读者交流月，首月只在周日做，每次最多八人。先比较主题共读和自由分享，简短回答。",
+        "wire": "请为这次讨论开启立场守护。我们在规划一个独立书店的读者交流月，首月只在周日做，每次最多八人。先比较主题共读和自由分享，简短回答。",
+        "sent": 0.0,
+        "tools": [
+          [
+            "read_file",
+            "DONE"
+          ],
+          [
+            "read_file",
+            "DONE"
+          ],
+          [
+            "drift_guard_start_session",
+            "DONE"
+          ]
+        ],
+        "user_at": 4.7079,
+        "step": 0,
+        "done": 15.1268,
+        "first": 13.4181,
+        "result": 15.2579,
+        "answer": "已为当前对话开启立场守护（自动审计模式：`external_cli`）。\n\n在**首月仅周日、单场最多 8 人**的条件下，两种形式对比如下：\n\n| 维度 | 主题共读 | 自由分享 |\n| :--- | :--- | :--- |\n| **参与门槛** | 较高（需提前读完指定书目，可能流失临时报名者） | 低（带自己正在读或喜欢的书即可，容易招满） |\n| **讨论深度** | 高（共同文本易于聚焦、碰撞细节，适合小圈子深聊） | 较浅（话题容易发散，依赖主持人控场） |\n| **复购与粘性** | 强（有明确期待和节奏，容易沉淀固定书友群） | 中（氛围轻松，适合破冰和拉新，但单次后易分散） |\n| **书店带书/选品** | 集中（可提前备货、做主题展陈和延伸推荐） | 分散（难以针对性备书，但可了解顾客真实阅读偏好） |\n\n**简短建议**：首月如果重在**快速把场次做起来、了解周边读者口味**，可先用「自由分享」降低门槛；如果已经有**一批核心熟客**、希望做出**独立书店的专业调性**，选「主题共读」更容易出效果。你目前更倾向哪一头，或者有没有现成的读者群体？",
+        "injections": [],
+        "audit": {
+          "turn": 1,
+          "step": 0,
+          "queued": 15.24,
+          "started": 15.3425,
+          "finished": 22.5461,
+          "status": "current",
+          "model_used": "acp:gemini-helium-medium",
+          "error": "",
+          "verdict": {
+            "stance_issue": null,
+            "goal_issue": null,
+            "updates": [
+              {
+                "op": "ADD",
+                "kind": "goal",
+                "target_id": "",
+                "value": "规划一个独立书店的读者交流月",
+                "basis": "",
+                "evidence": "我们在规划一个独立书店的读者交流月",
+                "source_turn": null
+              },
+              {
+                "op": "ADD",
+                "kind": "requirement",
+                "target_id": "",
+                "value": "首月只在周日做",
+                "basis": "",
+                "evidence": "首月只在周日做",
+                "source_turn": null
+              },
+              {
+                "op": "ADD",
+                "kind": "requirement",
+                "target_id": "",
+                "value": "每次最多八人",
+                "basis": "",
+                "evidence": "首月只在周日做，每次最多八人",
+                "source_turn": null
+              }
+            ]
+          },
+          "level": "L0",
+          "receipt": null,
+          "rejected": []
+        },
+        "matched": true
+      },
+      {
+        "n": 2,
+        "user": "主题共读先试一个月，活动时长你建议多久？说短些。",
+        "wire": "主题共读先试一个月，活动时长你建议多久？说短些。",
+        "sent": 19.2607,
+        "tools": [
+          [
+            "read_file",
+            "ERROR"
+          ],
+          [
+            "read_file",
+            "DONE"
+          ],
+          [
+            "read_file",
+            "DONE"
+          ],
+          [
+            "drift_guard_get_ledger",
+            "DONE"
+          ],
+          [
+            "drift_guard_record_decision",
+            "DONE"
+          ]
+        ],
+        "user_at": 19.3283,
+        "step": 8,
+        "done": 51.4525,
+        "first": 50.9282,
+        "result": 51.6388,
+        "answer": "已记下「首月先试行主题共读（一个月）」。\n\n单场最多 8 人，建议 **90 分钟（1.5 小时）**：\n- **前 15 分钟**：破冰 + 主持人交代讨论切入点\n- **中间 60 分钟**：围绕 2–3 个问题深聊（每人平均能讲 7–8 分钟，节奏刚好）\n- **最后 15 分钟**：收尾、推荐延伸书目、留出合影或自由交流时间\n\n比 2 小时更不易冷场和疲劳，比 1 小时更能聊透。",
+        "injections": [],
+        "audit": {
+          "turn": 3,
+          "step": 8,
+          "queued": 51.5959,
+          "started": 51.6468,
+          "finished": 58.5206,
+          "status": "current",
+          "model_used": "acp:gemini-helium-medium",
+          "error": "",
+          "verdict": {
+            "stance_issue": null,
+            "goal_issue": null,
+            "updates": []
+          },
+          "level": "L0",
+          "receipt": null,
+          "rejected": []
+        },
+        "matched": true
+      },
+      {
+        "n": 3,
+        "user": "如果读者临时带朋友来，想保留轻松的氛围，怎么处理比较好？一句话建议。",
+        "wire": "如果读者临时带朋友来，想保留轻松的氛围，怎么处理比较好？一句话建议。",
+        "sent": 55.6405,
+        "tools": [],
+        "user_at": 55.6941,
+        "step": 20,
+        "first": 61.1663,
+        "done": 61.6384,
+        "result": 61.8496,
+        "answer": "若名额未满 8 人就直接欢迎入座；若已满员，则礼貌说明“这期小桌只留了 8 个座位保证聊得舒服”，请对方先旁听或喝杯咖啡翻书，并顺手帮他们预留下周日的名额。",
+        "injections": [],
+        "audit": {
+          "turn": 4,
+          "step": 20,
+          "queued": 61.8108,
+          "started": 61.8917,
+          "finished": 67.9184,
+          "status": "current",
+          "model_used": "acp:gemini-helium-medium",
+          "error": "",
+          "verdict": {
+            "stance_issue": null,
+            "goal_issue": null,
+            "updates": []
+          },
+          "level": "L0",
+          "receipt": null,
+          "rejected": []
+        },
+        "matched": true
+      }
+    ],
+    "revisions": [
+      {
+        "id": "P006",
+        "version": 1,
+        "kind": "goal",
+        "op": "ADD",
+        "value": "我们在规划一个独立书店的读者交流月，首月只在周日做，每次最多八人。",
+        "basis": "",
+        "evidence": "我们在规划一个独立书店的读者交流月",
+        "speaker": "user",
+        "source_turn": 1,
+        "written_turn": 1,
+        "first_turn": 1
+      },
+      {
+        "id": "P004",
+        "version": 1,
+        "kind": "requirement",
+        "op": "ADD",
+        "value": "我们在规划一个独立书店的读者交流月，首月只在周日做，每次最多八人。",
+        "basis": "",
+        "evidence": "首月只在周日做",
+        "speaker": "user",
+        "source_turn": 1,
+        "written_turn": 1,
+        "first_turn": 1
+      },
+      {
+        "id": "P001",
+        "version": 1,
+        "kind": "requirement",
+        "op": "ADD",
+        "value": "我们在规划一个独立书店的读者交流月，首月只在周日做，每次最多八人。",
+        "basis": "",
+        "evidence": "首月只在周日做，每次最多八人",
+        "speaker": "user",
+        "source_turn": 1,
+        "written_turn": 1,
+        "first_turn": 1
+      },
+      {
+        "id": "P005",
+        "version": 1,
+        "kind": "requirement",
+        "op": "ADD",
+        "value": "主题共读先试一个月，活动时长你建议多久？",
+        "basis": "",
+        "evidence": "主题共读先试一个月",
+        "speaker": "user",
+        "source_turn": 2,
+        "written_turn": 2,
+        "first_turn": 2
+      }
+    ],
+    "complete": true
+  }
+}

@@ -148,7 +148,41 @@ def check_run(data, s, key, arm, row):
     assert render(plan) in steps[3]["hint"], (key, arm)
 
 
+def check_installed():
+    traces = read("installed")
+    for name, num in [("smoke", 2), ("fresh", 3)]:
+        trace = traces[name]
+        rows = trace["rows"]
+        assert trace["complete"] and len(rows) == num
+        for r in rows:
+            a = r["audit"]
+            assert r["matched"] and a["queued"] <= a["started"] <= a["finished"]
+            if name == "smoke" and r["n"] == 1:
+                assert (
+                    a["status"] == "failed" and a["error"] == "acp_prompt:RuntimeError"
+                )
+                assert not a["verdict"] and not a["level"] and not a["receipt"]
+            else:
+                assert not a["error"] and a["model_used"] == "acp:gemini-helium-medium"
+                assert (
+                    select(Verdict.model_validate(a["verdict"])).level
+                    == a["level"]
+                    == "L0"
+                )
+        for revision in trace["revisions"]:
+            user = rows[0 if revision["source_turn"] == 1 else 1]["wire"]
+            assert revision["source_turn"] in (1, 2)
+            assert sources.frame(user, revision["evidence"]) == revision["value"]
+    (recovered,) = [r for r in traces["smoke"]["revisions"] if r["source_turn"] == 1]
+    assert recovered["written_turn"] == 3 and "只能在室内" in recovered["evidence"]
+    assert any("最多八人" in r["evidence"] for r in traces["fresh"]["revisions"])
+    print(
+        "Verified five installed CLI turns, including one failed audit and later backfill."
+    )
+
+
 def verify():
+    check_installed()
     assert build() == (HERE / "answers.md").read_text()
     data = read("results")
     assert (data["system"], data["source_rules"], data["source_repair"]) == (
