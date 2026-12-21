@@ -1,6 +1,6 @@
 # Drift-Guard 文档
 
-[项目首页](../README.md) · [Codex 个人试用](codex-personal.md) · [Antigravity 试用](antigravity-release.md)
+[项目首页](../README.md) · [English](../README.en.md) · [演示](demo.md) · [实验单页](briefs/Drift-Guard-Experiment-zh.pdf) · [Codex 个人试用](codex-personal.md) · [Antigravity 试用](antigravity-release.md)
 
 **用 Codex 讨论产品**，先[配置本机项目](codex-personal.md#安装与信任)，只在需要的会话中开启。想看实际效果，先读[桌面端受控案例](../eval/reports/codex_desktop_once/README.md)。
 

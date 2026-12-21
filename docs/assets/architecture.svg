@@ -1,36 +1,58 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="317" viewBox="0 0 960 317" role="img" aria-labelledby="t d">
-<title id="t">Drift-Guard 主对话与后台复核</title>
-<desc id="d">本轮回复交付后由 Stop Hook 提交给独立裁判。裁判对照账本，程序校验变更、更新记忆，将仍有效的纠偏建议交给下一轮的主助手。</desc>
-<defs>
-<marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#536986"/></marker>
-<marker id="b" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#087a6a"/></marker>
-<style>
-text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;text-anchor:middle;fill:#172f4a}
-.head{font-size:19px;font-weight:600}.note{font-size:15px;fill:#405872}.tag{font-weight:600;font-size:15px;fill:#087263}.label{font-size:15px;fill:#45607c}.edge{fill:none;stroke:#536986;stroke-width:1.8;marker-end:url(#a)}.flow{fill:none;stroke:#087a6a;stroke-width:1.8;marker-end:url(#b)}
-</style>
-</defs>
-<rect width="960" height="317" rx="16" fill="#f5f8fc"/>
-<rect x="14" y="154" width="932" height="150" rx="12" fill="#e5f4f0"/>
-<g stroke="#b7c8dd" fill="white">
-<rect x="35" y="22" width="222" height="74" rx="10"/>
-<rect x="369" y="22" width="222" height="74" rx="10"/>
-<rect x="703" y="22" width="222" height="74" rx="10"/>
-</g>
-<g class="head"><text x="146" y="53">本轮主助手</text><text x="480" y="53">用户收到回复</text><text x="814" y="53">下一轮主助手</text></g>
-<g class="note"><text x="146" y="77">处理当前问题</text><text x="480" y="77">无需等本轮复核</text><text x="814" y="77">结合最新意图纠正</text></g>
-<path d="M257 59H365" class="edge"/><path d="M591 59H699" class="edge"/>
-<text x="313" y="47" class="label">正常回答</text><text x="647" y="47" class="label">用户追问</text>
-<g stroke="#83bdaf" fill="white">
-<rect x="35" y="172" width="222" height="74" rx="10"/>
-<rect x="369" y="172" width="222" height="74" rx="10"/>
-<rect x="703" y="172" width="222" height="74" rx="10"/>
-</g>
-<g class="head"><text x="146" y="203">版本化账本</text><text x="480" y="203">独立裁判 · LLM</text><text x="814" y="203">程序校验与送达</text></g>
-<g class="note"><text x="146" y="227">原话、决定与判断依据</text><text x="480" y="227">判断偏差，提议更新</text><text x="814" y="227">核验引文、版本与时效</text></g>
-<text x="146" y="140" class="tag">Drift-Guard · 异步复核</text>
-<path d="M480 96V168" class="flow"/><text x="570" y="125" class="tag">Stop Hook</text><text x="570" y="145" class="note">本轮对话</text>
-<path d="M814 172V100" class="flow"/><text x="743" y="125" class="tag">有效建议</text><text x="743" y="145" class="note">至多一次</text>
-<path d="M257 209H365" class="flow"/><text x="313" y="198" class="tag">读取依据</text>
-<path d="M591 209H699" class="flow"/><text x="647" y="198" class="tag">判决与增量</text>
-<path d="M814 246V276H146V250" class="flow"/><rect x="377" y="260" width="206" height="32" fill="#e5f4f0"/><text x="480" y="281" class="tag">仅写入通过校验的变更</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 636" width="1180" height="636" role="img" aria-labelledby="title desc">
+<title id="title">Drift-Guard 跨平台架构</title>
+<desc id="desc">两个宿主使用不同的输入和送达事件，共用审计逻辑，分开保存会话数据。</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#188573"/></marker></defs>
+<style>text{font-family: -apple-system, BlinkMacSystemFont, "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif} .mono{font-family:Menlo,Consolas,monospace}</style>
+<rect x="0" y="0" width="1180" height="636" rx="20" fill="#f1f6f6" stroke="none" stroke-width="1.5"/>
+<text x="30" y="53" fill="#007565" font-size="18" font-weight="600" class="mono">01</text>
+<text x="73" y="54" fill="#0b2636" font-size="24" font-weight="650" class="">宿主采集</text>
+<text x="410" y="53" fill="#007565" font-size="18" font-weight="600" class="mono">02</text>
+<text x="453" y="54" fill="#0b2636" font-size="24" font-weight="650" class="">共用 v2 逻辑</text>
+<text x="824" y="53" fill="#007565" font-size="18" font-weight="600" class="mono">03</text>
+<text x="867" y="54" fill="#0b2636" font-size="24" font-weight="650" class="">下一轮送达</text>
+<rect x="28" y="84" width="330" height="201" rx="15" fill="white" stroke="#c9dbdd" stroke-width="1.5"/>
+<text x="51" y="125" fill="#0b2636" font-size="24" font-weight="700" class="">Codex</text>
+<text x="280" y="124" fill="#485f6d" font-size="16" font-weight="500" class="mono">0.1.0</text>
+<path d="M51 144 L334 144" stroke="#e4eded" stroke-width="1.5"/>
+<text x="51" y="178" fill="#007565" font-size="17" font-weight="600" class="mono">UserPromptSubmit + Stop</text>
+<text x="51" y="210" fill="#485f6d" font-size="18" font-weight="500" class="">按会话和轮次配对</text>
+<text x="51" y="254" fill="#0b2636" font-size="19" font-weight="650" class="">GPT-6.2 Sol Low</text>
+<path d="M364 185H399" stroke="#188573" fill="none" stroke-width="3" marker-end="url(#a)"/>
+<path d="M779 185H816" stroke="#188573" fill="none" stroke-width="3" marker-end="url(#a)"/>
+<rect x="824" y="84" width="328" height="201" rx="15" fill="#e1f4ef" stroke="#b4ded1" stroke-width="1.5"/>
+<text x="847" y="125" fill="#007565" font-size="23" font-weight="650" class="">Codex</text>
+<path d="M847 144 L1129 144" stroke="#bfdfd8" stroke-width="1.5"/>
+<text x="847" y="178" fill="#0b2636" font-size="17" font-weight="650" class="mono">UserPromptSubmit</text>
+<text x="847" y="210" fill="#0b2636" font-size="18" font-weight="550" class="">additionalContext</text>
+<text x="847" y="254" fill="#485f6d" font-size="18" font-weight="500" class="">仅限已开启的本机项目对话</text>
+<rect x="28" y="306" width="330" height="201" rx="15" fill="white" stroke="#c9dbdd" stroke-width="1.5"/>
+<text x="51" y="347" fill="#0b2636" font-size="24" font-weight="700" class="">Antigravity</text>
+<text x="280" y="346" fill="#485f6d" font-size="16" font-weight="500" class="mono">0.3.3</text>
+<path d="M51 366 L334 366" stroke="#e4eded" stroke-width="1.5"/>
+<text x="51" y="400" fill="#007565" font-size="17" font-weight="600" class="mono">Stop</text>
+<text x="51" y="432" fill="#485f6d" font-size="18" font-weight="500" class="">从宿主提取完整问答</text>
+<text x="51" y="476" fill="#0b2636" font-size="19" font-weight="650" class="">Gemini Helium Medium</text>
+<path d="M364 407H399" stroke="#188573" fill="none" stroke-width="3" marker-end="url(#a)"/>
+<path d="M779 407H816" stroke="#188573" fill="none" stroke-width="3" marker-end="url(#a)"/>
+<rect x="824" y="306" width="328" height="201" rx="15" fill="#e1f4ef" stroke="#b4ded1" stroke-width="1.5"/>
+<text x="847" y="347" fill="#007565" font-size="23" font-weight="650" class="">Antigravity</text>
+<path d="M847 366 L1129 366" stroke="#bfdfd8" stroke-width="1.5"/>
+<text x="847" y="400" fill="#0b2636" font-size="17" font-weight="650" class="mono">PreInvocation / MCP</text>
+<text x="847" y="432" fill="#0b2636" font-size="18" font-weight="550" class="">共用一条领取记录</text>
+<text x="847" y="476" fill="#485f6d" font-size="18" font-weight="500" class="">按宿主会话绑定</text>
+<rect x="408" y="84" width="364" height="423" rx="16" fill="#0b2636" stroke="none" stroke-width="1.5"/>
+<text x="435" y="125" fill="#6ae0bf" font-size="22" font-weight="650" class="">版本化记忆</text>
+<text x="435" y="164" fill="#ffffff" font-size="18" font-weight="500" class="">用户原话、决定、判断依据</text>
+<text x="435" y="194" fill="#c4d9df" font-size="18" font-weight="500" class="">变更保留来源与版本</text>
+<path d="M431 225 L747 225" stroke="#35505e" stroke-width="1.5"/>
+<text x="435" y="266" fill="#6ae0bf" font-size="22" font-weight="650" class="">独立裁判</text>
+<text x="435" y="305" fill="#ffffff" font-size="18" font-weight="500" class="">核对判断依据与目标变化</text>
+<text x="435" y="335" fill="#c4d9df" font-size="18" font-weight="500" class="">一次判决，提出记忆更新</text>
+<path d="M431 366 L747 366" stroke="#35505e" stroke-width="1.5"/>
+<text x="435" y="407" fill="#6ae0bf" font-size="22" font-weight="650" class="">程序校验</text>
+<text x="435" y="446" fill="#ffffff" font-size="18" font-weight="500" class="">核对引文与版本，过滤旧建议</text>
+<text x="435" y="476" fill="#c4d9df" font-size="18" font-weight="500" class="">同一建议最多领取一次</text>
+<path d="M27 540 L1153 540" stroke="#c9dbdd" stroke-width="1.5"/>
+<text x="31" y="577" fill="#0b2636" font-size="19" font-weight="650" class="">用户先看到本轮回答。后台复核完成后，主助手结合最新消息决定如何纠正。</text>
+<text x="31" y="609" fill="#485f6d" font-size="18" font-weight="500" class="">各宿主的账本相互隔离。用户直接离开、审计失败或建议过期时，纠偏可能无法送达。</text>
 </svg>

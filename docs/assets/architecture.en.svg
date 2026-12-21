@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 636" width="1180" height="636" role="img" aria-labelledby="title desc">
+<title id="title">Drift-Guard on Codex and Antigravity</title>
+<desc id="desc">Each host pairs turns and delivers suggestions differently. The review logic is shared, while conversation data stays separate.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#188573"/></marker></defs>
+<style>text{font-family: -apple-system, BlinkMacSystemFont, "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif} .mono{font-family:Menlo,Consolas,monospace}</style>
+<rect x="0" y="0" width="1180" height="636" rx="20" fill="#f1f6f6" stroke="none" stroke-width="1.5"/>
+<text x="30" y="53" fill="#007565" font-size="18" font-weight="600" class="mono">01</text>
+<text x="73" y="54" fill="#0b2636" font-size="24" font-weight="650" class="">Capture</text>
+<text x="410" y="53" fill="#007565" font-size="18" font-weight="600" class="mono">02</text>
+<text x="453" y="54" fill="#0b2636" font-size="24" font-weight="650" class="">Shared v2 logic</text>
+<text x="824" y="53" fill="#007565" font-size="18" font-weight="600" class="mono">03</text>
+<text x="867" y="54" fill="#0b2636" font-size="24" font-weight="650" class="">Next-turn delivery</text>
+<rect x="28" y="84" width="330" height="201" rx="15" fill="white" stroke="#c9dbdd" stroke-width="1.5"/>
+<text x="51" y="125" fill="#0b2636" font-size="24" font-weight="700" class="">Codex</text>
+<text x="280" y="124" fill="#485f6d" font-size="16" font-weight="500" class="mono">0.1.0</text>
+<path d="M51 144 L334 144" stroke="#e4eded" stroke-width="1.5"/>
+<text x="51" y="178" fill="#007565" font-size="17" font-weight="600" class="mono">UserPromptSubmit + Stop</text>
+<text x="51" y="210" fill="#485f6d" font-size="18" font-weight="500" class="">Pair by session and turn</text>
+<text x="51" y="254" fill="#0b2636" font-size="19" font-weight="650" class="">GPT-6.2 Sol Low</text>
+<path d="M364 185H399" stroke="#188573" fill="none" stroke-width="3" marker-end="url(#a)"/>
+<path d="M779 185H816" stroke="#188573" fill="none" stroke-width="3" marker-end="url(#a)"/>
+<rect x="824" y="84" width="328" height="201" rx="15" fill="#e1f4ef" stroke="#b4ded1" stroke-width="1.5"/>
+<text x="847" y="125" fill="#007565" font-size="23" font-weight="650" class="">Codex</text>
+<path d="M847 144 L1129 144" stroke="#bfdfd8" stroke-width="1.5"/>
+<text x="847" y="178" fill="#0b2636" font-size="17" font-weight="650" class="mono">UserPromptSubmit</text>
+<text x="847" y="210" fill="#0b2636" font-size="18" font-weight="550" class="">additionalContext</text>
+<text x="847" y="254" fill="#485f6d" font-size="18" font-weight="500" class="">Opted-in local chats only</text>
+<rect x="28" y="306" width="330" height="201" rx="15" fill="white" stroke="#c9dbdd" stroke-width="1.5"/>
+<text x="51" y="347" fill="#0b2636" font-size="24" font-weight="700" class="">Antigravity</text>
+<text x="280" y="346" fill="#485f6d" font-size="16" font-weight="500" class="mono">0.3.3</text>
+<path d="M51 366 L334 366" stroke="#e4eded" stroke-width="1.5"/>
+<text x="51" y="400" fill="#007565" font-size="17" font-weight="600" class="mono">Stop</text>
+<text x="51" y="432" fill="#485f6d" font-size="18" font-weight="500" class="">Read the completed exchange</text>
+<text x="51" y="476" fill="#0b2636" font-size="19" font-weight="650" class="">Gemini Helium Medium</text>
+<path d="M364 407H399" stroke="#188573" fill="none" stroke-width="3" marker-end="url(#a)"/>
+<path d="M779 407H816" stroke="#188573" fill="none" stroke-width="3" marker-end="url(#a)"/>
+<rect x="824" y="306" width="328" height="201" rx="15" fill="#e1f4ef" stroke="#b4ded1" stroke-width="1.5"/>
+<text x="847" y="347" fill="#007565" font-size="23" font-weight="650" class="">Antigravity</text>
+<path d="M847 366 L1129 366" stroke="#bfdfd8" stroke-width="1.5"/>
+<text x="847" y="400" fill="#0b2636" font-size="17" font-weight="650" class="mono">PreInvocation / MCP</text>
+<text x="847" y="432" fill="#0b2636" font-size="18" font-weight="550" class="">One shared receipt</text>
+<text x="847" y="476" fill="#485f6d" font-size="18" font-weight="500" class="">Bound to the host session</text>
+<rect x="408" y="84" width="364" height="423" rx="16" fill="#0b2636" stroke="none" stroke-width="1.5"/>
+<text x="435" y="125" fill="#6ae0bf" font-size="22" font-weight="650" class="">Versioned memory</text>
+<text x="435" y="164" fill="#ffffff" font-size="18" font-weight="500" class="">Quotes, decisions and reasons</text>
+<text x="435" y="194" fill="#c4d9df" font-size="18" font-weight="500" class="">Keep source and revision IDs</text>
+<path d="M431 225 L747 225" stroke="#35505e" stroke-width="1.5"/>
+<text x="435" y="266" fill="#6ae0bf" font-size="22" font-weight="650" class="">Independent judge</text>
+<text x="435" y="305" fill="#ffffff" font-size="18" font-weight="500" class="">Check evidence and intent</text>
+<text x="435" y="335" fill="#c4d9df" font-size="18" font-weight="500" class="">One verdict with proposed edits</text>
+<path d="M431 366 L747 366" stroke="#35505e" stroke-width="1.5"/>
+<text x="435" y="407" fill="#6ae0bf" font-size="22" font-weight="650" class="">Deterministic checks</text>
+<text x="435" y="446" fill="#ffffff" font-size="18" font-weight="500" class="">Verify quotes and revisions</text>
+<text x="435" y="476" fill="#c4d9df" font-size="18" font-weight="500" class="">Drop stale hints, claim once</text>
+<path d="M27 540 L1153 540" stroke="#c9dbdd" stroke-width="1.5"/>
+<text x="31" y="577" fill="#0b2636" font-size="19" font-weight="650" class="">The user sees the reply first. On the next turn, the assistant checks the hint against the latest request.</text>
+<text x="31" y="609" fill="#485f6d" font-size="18" font-weight="500" class="">Hosts keep separate ledgers. No follow-up, a failed audit or a stale hint can prevent a correction.</text>
+</svg>

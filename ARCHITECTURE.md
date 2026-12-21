@@ -4,7 +4,9 @@
 
 主助手生成面向用户的回复。独立裁判读取这段回复、用户原话和有效记忆，判断是否还有实质问题。程序验证记忆变更，控制建议何时能被领取。下一答由主助手结合用户的新消息组织。
 
-![主助手先交付，后台读账本并检查本轮对话，程序校验增量，下一轮仅领取仍有效的建议。](docs/assets/architecture.svg)
+[English architecture diagram](docs/assets/architecture.en.svg)
+
+![Codex 和 Antigravity 通过不同宿主事件采集与送达，中间复用 v2 复核逻辑。](docs/assets/architecture.svg)
 
 ## 两个宿主，共用一套判决与账本
 
