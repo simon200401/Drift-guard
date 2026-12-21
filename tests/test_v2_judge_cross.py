@@ -46,6 +46,18 @@ class CrossTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "not ready"):
                 snapshot(name, changed)
 
+    def test_no_mixing_frozen_host_with_new_prompt(self):
+        from unittest.mock import patch
+        from eval.v2_judge_cross import run
+        data = json.loads(CROSS.read_text())
+        with patch("eval.v2_judge_cross.SYSTEM", "future"):
+            self.assertEqual(len(replay(data)), 9)
+            with self.assertRaisesRegex(ValueError, "system changed"):
+                run({}, {}, CROSS)
+        data["system"] += "!"
+        with self.assertRaisesRegex(ValueError, "system changed"):
+            replay(data)
+
     def test_replay_rejects_mixed_inputs_and_duplicate_pairs(self):
         data = json.loads(CROSS.read_text())
         table = replay(data)

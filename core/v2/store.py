@@ -169,30 +169,39 @@ class Store:
         if not path.is_file():
             return None
         target = None
+        retries = 3
         while True:
-            try:
-                with self.files.lock(key, blocking=False):
-                    state = self.read(sid)
-                    if not state.enabled or not state.turns:
+            with ExitStack() as locks:
+                try:
+                    locks.enter_context(self.files.lock(key, blocking=False))
+                except BlockingIOError:
+                    # Atomic replace can become visible just before the worker
+                    # unlocks. Retry only for the turn we already elected to wait for.
+                    remaining = deadline - clock()
+                    if target is None or not retries or remaining <= 0:
                         return None
-                    job = state.turns[-1]
-                    identity = [state.generation, job.turn]
-                    if target is not None and target != identity:
-                        return None  # Replaced during wait. Never claim another job's advice.
-                    if job.status not in ("pending", "running"):
-                        return self._claim_locked(state, "hook")
-                    if job.step is None or clock() >= deadline:
+                    retries -= 1
+                    sleep(min(0.01, remaining))
+                    continue
+                state = self.read(sid)
+                if not state.enabled or not state.turns:
+                    return None
+                job = state.turns[-1]
+                identity = [state.generation, job.turn]
+                if target is not None and target != identity:
+                    return None  # Replaced during wait. Never claim another job's advice.
+                if job.status not in ("pending", "running"):
+                    return self._claim_locked(state, "hook")
+                if job.step is None or clock() >= deadline:
+                    return None
+                if target is None:
+                    # All tool callbacks before the next Stop share this audit identity.
+                    marker = self.files.read_hook_state(key)
+                    if marker.get("waited") == identity or not self._has_worker(sid, state.generation):
                         return None
-                    if target is None:
-                        # All tool callbacks before the next Stop share this audit identity.
-                        marker = self.files.read_hook_state(key)
-                        if marker.get("waited") == identity or not self._has_worker(sid, state.generation):
-                            return None
-                        target = identity
-                        self.files.write_hook_state(key, dict(marker, waited=target))
-                    observed = path.stat()
-            except BlockingIOError:
-                return None  # A contended state lock must never stall the foreground.
+                    target = identity
+                    self.files.write_hook_state(key, dict(marker, waited=target))
+                observed = path.stat()
             # Only reload the snapshot after an atomic replace. Poll worker liveness
             # as well, so a crashed process cannot consume the entire wait budget.
             while True:

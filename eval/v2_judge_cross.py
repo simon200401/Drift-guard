@@ -21,6 +21,7 @@ from eval.v2_judge_compare import (
     encode,
     explicitly_unsupported,
     fixture,
+    frozen_system,
     order,
     prompt,
     save,
@@ -59,8 +60,8 @@ def snapshot(name, trace, local=False):
     return item
 
 
-def fingerprint(item):
-    return hashlib.sha256(prompt(encode(item[2])).encode()).hexdigest()
+def fingerprint(item, *, system=SYSTEM):
+    return hashlib.sha256(prompt(encode(item[2]), system=system).encode()).hexdigest()
 
 
 def build(live=False):
@@ -92,6 +93,8 @@ def pairs():
 
 
 def run(items, aliases, out):
+    # Three cells come from the original host run. Never mix prompt versions.
+    frozen_system(SYSTEM)
     if out.exists():
         raise FileExistsError(out)
     if explicitly_unsupported():
@@ -139,10 +142,10 @@ def outcome(item, verdict):
 def replay(data):
     items, _ = build()
     traces = json.loads(ORIGINAL.read_text())["traces"]
+    system = frozen_system(data["system"])
     if (
-        data["system"] != SYSTEM
-        or data["sources"] != CASES
-        or data["snapshots"] != {k: fingerprint(v) for k, v in items.items()}
+        data["sources"] != CASES
+        or data["snapshots"] != {k: fingerprint(v, system=system) for k, v in items.items()}
     ):
         raise ValueError("Snapshot or prompt changed")
     if [(r["case"], r["model"]) for r in data["records"]] != pairs():

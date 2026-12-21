@@ -52,7 +52,7 @@ flowchart TD
 
 ## 快速开始
 
-Antigravity 0.3.0 候选包使用独立的[切换与回退步骤](docs/antigravity-release.md)。以下命令安装默认版本。Antigravity 的[三字段判决与 ACP 后台审计](docs/ledger-v2.md)可单独启用，已完成[七轮 CLI 实机验证](eval/reports/v2_host/README.md)。
+Antigravity 0.3.1 候选包使用独立的[切换与回退步骤](docs/antigravity-release.md)。以下命令安装默认版本。Antigravity 的[三字段判决与 ACP 后台审计](docs/ledger-v2.md)可单独启用，已完成[七轮 CLI 实机验证](eval/reports/v2_host/README.md)。
 
 需要 Python 3.9+ 和已安装的宿主。以下以 Antigravity 为例。审计会把会话内容和有效账本传给所选裁判，可能消耗模型额度。本地 CLI 也可能访问远程模型服务。
 

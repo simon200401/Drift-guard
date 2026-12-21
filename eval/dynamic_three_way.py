@@ -12,7 +12,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core.v2 import PLUGIN_VERSION
+from core.v2 import DEFAULT_WAIT_SECONDS, PLUGIN_VERSION
 from eval import motive_ab as sim
 from eval import v2_three_way as host
 from eval.reports.portfolio_two_stage.pilot import (
@@ -112,7 +112,7 @@ def plan(data, arms=None):
         free_intent=FREE,
         limit=LIMIT,
         end=END,
-        wait_s=10,
+        wait_s=DEFAULT_WAIT_SECONDS,
         tasks=data,
         main_turns=counts,
     )

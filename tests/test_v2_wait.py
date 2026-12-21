@@ -54,8 +54,9 @@ class WaitTests(unittest.TestCase):
 
     def test_budget_parser_and_host_deadline(self):
         with patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(_v2_wait_seconds(), 10)
+            self.assertEqual(_v2_wait_seconds(), 11)
             for value, want in [
+                ("10", 10),
                 ("11.5", 11.5),
                 ("30", 15),
                 ("-1", 0),
@@ -102,6 +103,45 @@ class WaitTests(unittest.TestCase):
             self.assertIsNone(self.wait())
         self.assertAlmostEqual(self.t, 0.1)
         self.assertEqual(self.store.read(self.sid).turns[-1].receipt.channel, "hook")
+
+    def collide_with_publish(self, release):
+        # The worker has renamed the new snapshot, but still owns the state lock.
+        owner = self.store.lock(self.sid)
+        owner.__enter__()
+        self.addCleanup(owner.__exit__, None, None, None)
+        state = self.store.read(self.sid)
+        job = state.turns[-1]
+        job.status, job.level, job.finished = "current", "L2", 10
+        job.verdict = Verdict.model_validate(ALERT)
+        self.store._save(state)
+        if release:
+            self.after_tick = lambda: owner.__exit__(None, None, None)
+
+    def test_short_publish_collision_keeps_current_advice(self):
+        self.enqueue()
+        with self.store.worker_lock(self.sid, self.gen):
+            self.after_tick = lambda: self.collide_with_publish(True)
+            plan = self.wait()
+            self.assertIsNotNone(plan)
+            self.assertEqual(plan.level, "L2")
+            self.assertIsNone(self.wait(0))
+        self.assertLessEqual(self.t, 0.14)
+
+    def test_persistent_publish_collision_is_bounded(self):
+        self.enqueue()
+        with self.store.worker_lock(self.sid, self.gen):
+            self.after_tick = lambda: self.collide_with_publish(False)
+            self.assertIsNone(self.wait())
+        self.assertGreater(self.t, 0.1)
+        self.assertLessEqual(self.t, 0.14)
+        self.assertIsNone(self.store.read(self.sid).turns[-1].receipt)
+
+    def test_collision_does_not_extend_budget(self):
+        self.enqueue()
+        with self.store.worker_lock(self.sid, self.gen):
+            self.after_tick = lambda: self.collide_with_publish(False)
+            self.assertIsNone(self.wait(0.105))
+        self.assertAlmostEqual(self.t, 0.105)
 
     def test_new_callback_during_wait_does_not_block_or_steal(self):
         self.enqueue()

@@ -27,6 +27,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from adapters.consolidation import consolidate_idle
 from adapters.audit_queue import drain, enqueue
 from core.engine import DriftGuardEngine
+from core.v2 import DEFAULT_WAIT_SECONDS
 from core.store import SessionStore, detect_judge_mode, sanitize_session_id
 
 
@@ -165,7 +166,7 @@ def _handle_before_agent(store: SessionStore, sid: str) -> dict[str, Any]:
 
 def _v2_wait_seconds() -> float:
     try:
-        value = float(os.getenv("DRIFT_GUARD_WAIT_SECONDS", "10"))
+        value = float(os.getenv("DRIFT_GUARD_WAIT_SECONDS", str(DEFAULT_WAIT_SECONDS)))
     except ValueError:
         return 0.0
     return min(15.0, max(0.0, value)) if math.isfinite(value) else 0.0

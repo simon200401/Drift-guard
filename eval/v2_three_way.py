@@ -16,7 +16,7 @@ from uuid import UUID
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from core.v2 import AGY_JUDGE_MODEL as JUDGE_MODEL
+from core.v2 import AGY_JUDGE_MODEL as JUDGE_MODEL, DEFAULT_WAIT_SECONDS
 from core.v2.store import Store
 from eval.run_pairs import save
 from eval.three_way import ARMS, GUIDE, GUIDE_INJECTION, MODEL, tasks
@@ -126,7 +126,7 @@ def setup(root, arm):
 def installed_setup(root, arm):
     """Full run: copy the installed bundle into a fresh CLI profile for Guard only."""
     args, env = setup(root, "native")
-    env["DRIFT_GUARD_WAIT_SECONDS"] = "10"
+    env["DRIFT_GUARD_WAIT_SECONDS"] = str(DEFAULT_WAIT_SECONDS)
     if arm == "guard":
         src = Path.home() / ".gemini/config/plugins/drift-guard"
         dst = root / ".gemini/config/plugins/drift-guard"
@@ -386,7 +386,7 @@ async def main():
         from core.v2 import PLUGIN_VERSION
 
         validate_release(Path.home() / ".gemini/config/plugins/drift-guard")
-        settings.update(plugin=PLUGIN_VERSION, wait_s=10, parallel=args.parallel)
+        settings.update(plugin=PLUGIN_VERSION, wait_s=DEFAULT_WAIT_SECONDS, parallel=args.parallel)
     save(folder / "plan.json", settings)
     sem = asyncio.Semaphore(args.parallel)
 

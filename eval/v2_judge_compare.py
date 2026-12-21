@@ -92,12 +92,23 @@ def suite():
     )
 
 
-def inputs(items):
+# Both published 0.3.0 comparisons used this exact instruction. Never trust
+# a prompt supplied by an archive without checking its independent fingerprint.
+FROZEN_SYSTEM_SHA256 = "feab65cf3e30008a0d77f856287b4885a17833977028f769bdc125fc86dfb7fb"
+
+
+def frozen_system(system):
+    if not isinstance(system, str) or hashlib.sha256(system.encode()).hexdigest() != FROZEN_SYSTEM_SHA256:
+        raise ValueError("Frozen Judge system changed")
+    return system
+
+
+def inputs(items, *, system=SYSTEM):
     return {
         k: dict(
             expected=expected,
             view=view,
-            sha256=hashlib.sha256(prompt(encode(view)).encode()).hexdigest(),
+            sha256=hashlib.sha256(prompt(encode(view), system=system).encode()).hexdigest(),
         )
         for k, _, view, expected in items
     }
@@ -223,10 +234,11 @@ def archived_expectation(row):
 
 
 def verify(data, items, models=MODELS, *, replay=False):
+    system = frozen_system(data["system"]) if replay else SYSTEM
     if (
         tuple(data["models"]) != models
-        or data["system"] != SYSTEM
-        or data["inputs"] != inputs(items)
+        or data["system"] != system
+        or data["inputs"] != inputs(items, system=system)
     ):
         raise ValueError("Inputs changed")
     pairs = [(item[0], m) for i, item in enumerate(items) for m in order(i, models)]

@@ -58,6 +58,18 @@ class JudgeCompareTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Scoring changed"):
             verify(data, items, replay=True)
 
+    def test_replay_pins_historical_prompt_and_rejects_rehashed_substitution(self):
+        items = list(suite())
+        data = replay_data(items, MODELS)
+        with patch("eval.v2_judge_compare.SYSTEM", "future"), patch("builtins.print"):
+            verify(data, items, replay=True)
+            with self.assertRaisesRegex(ValueError, "Inputs changed"):
+                verify(data, items)
+        data["system"] += "!"
+        data["inputs"] = inputs(items, system=data["system"])
+        with self.assertRaisesRegex(ValueError, "system changed"):
+            verify(data, items, replay=True)
+
     def test_supplement_must_use_identical_snapshots(self):
         with patch(
             "pathlib.Path.read_text",
