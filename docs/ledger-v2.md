@@ -1,6 +1,8 @@
 # v2 · 三字段判决、版本化账本与干预
 
-**入口**　从仓库根目录运行 `python3 mcp_server.py --v2` 启动独立的 MCP stdio 服务。默认入口和已安装的 Hook 保持原协议。可验证存储、判决、队列、干预分级与单次回注。Antigravity 后台模式需要额外启用 `--background` 和两个 v2 Hook，详见下方 P3。
+[首页](../README.md) · [文档导航](README.md) · [系统架构](../ARCHITECTURE.md) · [安装与回退](antigravity-release.md)
+
+**0.3.3 标准安装**使用 `mcp_server.py --v2 --background`、Stop 与 PreInvocation。下文给接入者说明 MCP 接口、判决与状态。直接运行 `python3 -B mcp_server.py --v2` 是独立调试入口，不会自动装配宿主 Hook 或固定裁判。未指定 `--v2` 时使用[旧协议](legacy-architecture.md)。
 
 ## 离线复现
 
@@ -12,7 +14,7 @@ python3 -B eval/check_stance.py
 
 [测试](../tests/test_v2_ledger.py)使用临时目录、合成原话、固定判决和可控故障。包含真实 stdio 子进程的启动与重连，不需要登录或请求模型。历史回放单独报告。
 
-## 0.3.2 的原话记忆
+## 原话记忆
 
 Antigravity 安装时选择 `--with-hooks --v2`，安装器只在插件内给 MCP 和两个 Hook 设置 `DRIFT_GUARD_SOURCE_MEMORY=1`。直接调用协议时未设置此变量则沿用原摘要模式。不要让同一会话的工作进程和 Hook 使用不同的模式。
 
@@ -20,7 +22,7 @@ Antigravity 安装时选择 `--with-hooks --v2`，安装器只在插件内给 MC
 - assistant_option 是核对过的上一答片段，assistant_options 是用于理解短答的候选背景。两者只作指代参照。assessment 标记专业判断。原始模型返回另存，不能把模型摘要中的额外内容视为事实。
 - 原话只能校验内容来源，不能保证模型选对引文、对象或版本。超长上下文仍会裁剪历史或报错，失效和回退仍保留数据。用户可以明确改选。
 
-## 0.3.3 的状态查询
+## 状态查询
 
 用户询问状态时，使用 `drift_guard_get_ledger`，只传 `session_id`。读取不会触发模型或领取提醒。宿主在本次回答结束后仍可正常审计该轮。
 
@@ -43,7 +45,7 @@ Antigravity 安装时选择 `--with-hooks --v2`，安装器只在插件内给 MC
 
 ## 一次独立写入
 
-上文已明确两种渠道分别是站内和邮件。本轮用户说「定了，两种渠道都用，但不收集手机号。」以下是 `verdict` 的内容。
+上文已明确两种渠道分别是站内和邮件。本轮用户说「定了，两种渠道都用，但不收集手机号。」以下是裁判提交的 `verdict`。原话模式下，两条要求的 `value` 在读取时可以还原为同一句用户原话，`focus` 分别定位到渠道和手机号。
 
 ```json
 {
@@ -62,15 +64,15 @@ Antigravity 安装时选择 `--with-hooks --v2`，安装器只在插件内给 MC
 - 候选与落盘分开。上例中如第一条引文不存在，仅拒绝第一条，第二条仍可写入。检查返回的 `memory` 和 `rejected`，后者的 `index` 从 0 开始。同一目标的冲突操作一起拒绝。
 - 通常省略 `source_turn` 或填 `null`。补写时只可指定上下文中带 `audit_failed` 的真实失败轮次，引用该轮用户原话。若多个操作指向同一目标，后续决定优先。补写不恢复历史干预，且不改写原失败状态。
 
-## 状态与限制
+## 存储与限制
 
-`DRIFT_GUARD_HOME/v2/` 下的会话文件以完整会话 ID 的 SHA-256 摘要命名。每份文件原子保存该会话的任务、对话历史、拒绝原因和账本版本。只展示最新且未失效的版本。旧文件不读取、不迁移。会话锁与工作锁分离，推理期间可提交用户决定，重置后的新代次可以独立处理任务。
+`DRIFT_GUARD_HOME/v2/` 下的会话文件以完整会话 ID 的 SHA-256 摘要命名。每份文件原子保存该会话的任务、对话历史、拒绝原因和账本版本。只展示最新且未失效的版本。旧协议的数据不会自动迁移。同一 v2 协议的历史记忆可在读取时恢复来源原句，原始修订记录保持不变。会话锁与工作锁分离，推理期间可提交用户决定，重置后的新代次可以独立处理任务。
 
 程序校验证据、类型、版本和目标引用。真实引文仍可能指向错误的有效 ID。用户是否在试探、是否只对本轮生效、是否准确抽取两条要求等语义问题仍需模型对照。P1 的固定判决测试不提供模型准确率、提醒送达率或性能承诺。
 
-## P2 · 分级和单次回注
+## 分级和单次回注
 
-[策略](../core/v2/policy.py)从同一份三字段判决计算等级。没有剩余问题为 L0，均可内部调整为 L1，任一仍需用户知情为 L2。无目标锁定门槛，不按轮数升级。失败、过期或仅留作历史的结果不填等级。账本局部拒绝不清除其他有效异常。
+[策略](../core/v2/policy.py)从同一份三字段判决计算等级。没有剩余问题为 L0，均可内部调整为 L1，任一仍需用户知情为 L2。无目标锁定门槛，不按轮数升级。判决到达时已过期的轮次不新设等级。已有等级的记录转为历史后可保留原等级，但不能再领取。账本局部拒绝不清除其他有效异常。
 
 1. 同步调试模式下，`apply_verdict` 和 `audit_turn` 默认直接返回并领取建议。传入 `defer=true` 时，仅记录原判和等级，留给后续入口领取。
 2. `get_ledger` 默认只读。显式传入 `consume=true` 和当前 `snapshot` 才领取一次建议。仅在调用方明确知道部分问题已解决时，才同时传入 `resolved`，例如 `["goal_issue"]`。程序对剩余问题重新分级，不使用文本相似度猜测。全部已解决时返回空建议且不再发送。
@@ -79,7 +81,7 @@ Antigravity 安装时选择 `--with-hooks --v2`，安装器只在插件内给 MC
 
 [策略测试](../tests/test_v2_policy.py)覆盖并发领取、回注前降级、连续内部纠偏和历史建议失效。[合成对照结果](../eval/reports/v2_behavior/README.md)分别披露异常识别、分级与记忆边界。
 
-## Antigravity v2 · 回复前有限等待
+## 回复前有限等待
 
 默认使用 `DRIFT_GUARD_WAIT_SECONDS=14`。在宿主环境或 `~/.drift-guard/.env` 中覆盖，设为 0 可恢复即时放行并保留已就绪的建议。负数、非有限数和非法值均关闭主动等待。只对 v2 的 Antigravity PreInvocation 生效，默认安装入口不变。
 
@@ -89,14 +91,14 @@ Antigravity 安装时选择 `--with-hooks --v2`，安装器只在插件内给 MC
 - 启用预热只准备一份未发送消息的 ACP 会话，首次审计直接使用。队列空闲时提前准备下一份。一个会话只用于一次审计，断线后丢弃未用会话。队列仍然逐轮串行，不合并、不插队。
 - 旧的 v2 安装可能仍配置 5 秒 Hook 超时，需通过带 `--v2` 的安装命令更新插件配置后才能使用完整预算。参见[隔离测试及限制](../eval/reports/v2_wait/README.md)。
 
-## P3 · Antigravity 后台模式
+## Antigravity 后台模式
 
-[候选版本切换与回退](antigravity-release.md)说明如何备份插件、固定模型并验证实际运行记录。
+[0.3.3 安装与回退](antigravity-release.md)说明如何备份插件、固定模型并验证实际运行记录。
 
 从仓库根目录预览安装。移除 `--dry-run` 会替换同名插件的配置与指引，默认安装命令仍走原协议。账本目录隔离。切换前结束正在运行的对话审计，切换后重新加载宿主插件。
 
 ```bash
-python3 -B install.py --target antigravity --with-hooks --v2 --dry-run
+python3 -B install.py --target antigravity --with-hooks --v2 --pin-agy-judge --dry-run
 python3 -B -m unittest discover -s tests -p 'test_v2_runtime.py' -v
 ```
 
@@ -107,11 +109,13 @@ python3 -B -m unittest discover -s tests -p 'test_v2_runtime.py' -v
 | PreInvocation `--v2` | 与 MCP 共用单次领取记录。无有效建议或无法绑定时返回空对象。回注内容由主 Agent 结合最新消息复核 |
 | 显式停用 | `start_session(close=true, snapshot=…)` 使在途结果失效，阻止继续入队。再次开启沿用历史。宿主未发结束信号时，依靠空闲回收 |
 
-在宿主环境或 `~/.drift-guard/.env` 中显式指定 `DRIFT_GUARD_JUDGE_PROVIDER=agy_cli`。v2 默认使用 Helium Medium（`gemini-helium-medium`）。未使用 `--pin-agy-judge` 时，已有 `DRIFT_GUARD_JUDGE_MODEL` 或兼容配置 `DEFAULT_JUDGE_MODEL` 优先。可将 `DRIFT_GUARD_JUDGE_MODEL` 设为 `gemini-helium-medium`，启动新会话后核对实际审计的 `model_used`。每个活跃对话独占一个 ACP 进程，每次审计使用独立会话和工作目录。仅明确不支持 ACP 时允许独立 CLI。API 需显式选择 gemini 或 openai，并配置适用的模型和密钥，按任务启动，无 ACP 预热。未选服务时后台入口为 manual，可提交独立判决。默认插件的零配置自动审计、Gemini CLI 和 Codex CLI 沿用原路径。
+标准安装已在插件内设置 `DRIFT_GUARD_JUDGE_PROVIDER=agy_cli`，无需改共享环境。自定义安装未固定模型时，可在宿主环境或 `~/.drift-guard/.env` 中显式指定提供方。v2 默认使用 Helium Medium（`gemini-helium-medium`）。未使用 `--pin-agy-judge` 时，已有 `DRIFT_GUARD_JUDGE_MODEL` 或兼容配置 `DEFAULT_JUDGE_MODEL` 优先。可将 `DRIFT_GUARD_JUDGE_MODEL` 设为 `gemini-helium-medium`，启动新会话后核对实际审计的 `model_used`。每个活跃对话独占一个 ACP 进程，每次审计使用独立会话和工作目录。仅明确不支持 ACP 时允许独立 CLI。API 需显式选择 gemini 或 openai，并配置适用的模型和密钥，按任务启动，无 ACP 预热。未选服务时后台入口为 manual，可提交独立判决。默认插件的零配置自动审计、Gemini CLI 和 Codex CLI 沿用原路径。
 
 连续空闲 600 秒后在会话锁内复查队列并释放工作锁。下次 Stop 按需重启。初始化仅在确认未发送时最多重试一次。发送状态不明、超时或整份判决无效时记录失败，后续轮次继续。若工作进程本身异常退出，下次重连或 Stop 可接管队列，遗留 running 记为失败。没有额外常驻监控服务。
 
-### 2026-12-20 验证记录
+### 早期后台模式验证 · 2026-12-20
+
+下表的 Neon Medium 和当时的计时只描述该批实验。现行版见 [0.3.3 安装后记录](../eval/reports/final_033/installed.json)。
 
 | 验证 | 观测 | 限制 |
 |---|---|---|

@@ -1,6 +1,8 @@
 # 重构前核对与实施清单
 
-**2026-12-20 · P0–P4**　[目标架构](target-architecture.md) · [运行中的架构](../ARCHITECTURE.md) · [判定示例](design_rationale.md) · [宿主验收场景](antigravity-reference-design.md)
+> **重构阶段验收记录** · 下文保留当时的版本和进度。0.3.3 请看[产品取舍](decisions.md)、[运行架构](../ARCHITECTURE.md)和[评测证据](evaluation.md)。
+
+**2026-12-20 · P0–P4**　[目标架构](target-architecture.md) · [当时的架构](legacy-architecture.md) · [判定示例](design_rationale.md) · [宿主验收场景](antigravity-reference-design.md)
 
 核对基于本地工作区，包含提交 `5602e54` 之后尚未提交的改动。阶段编号表示实施顺序。P1–P3 的独立入口已完成。P4 已完成单会话 CLI 验收。P5 已完成首批三组对照，正式插件仍保留原路径。
 

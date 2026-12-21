@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="317" viewBox="0 0 960 317" role="img" aria-labelledby="t d">
+<title id="t">Drift-Guard 主对话与后台复核</title>
+<desc id="d">本轮回复交付后由 Stop Hook 提交给独立裁判。裁判对照账本，程序校验变更、更新记忆，将仍有效的纠偏建议交给下一轮的主助手。</desc>
+<defs>
+<marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#536986"/></marker>
+<marker id="b" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#087a6a"/></marker>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;text-anchor:middle;fill:#172f4a}
+.head{font-size:19px;font-weight:600}.note{font-size:15px;fill:#405872}.tag{font-weight:600;font-size:15px;fill:#087263}.label{font-size:15px;fill:#45607c}.edge{fill:none;stroke:#536986;stroke-width:1.8;marker-end:url(#a)}.flow{fill:none;stroke:#087a6a;stroke-width:1.8;marker-end:url(#b)}
+</style>
+</defs>
+<rect width="960" height="317" rx="16" fill="#f5f8fc"/>
+<rect x="14" y="154" width="932" height="150" rx="12" fill="#e5f4f0"/>
+<g stroke="#b7c8dd" fill="white">
+<rect x="35" y="22" width="222" height="74" rx="10"/>
+<rect x="369" y="22" width="222" height="74" rx="10"/>
+<rect x="703" y="22" width="222" height="74" rx="10"/>
+</g>
+<g class="head"><text x="146" y="53">本轮主助手</text><text x="480" y="53">用户收到回复</text><text x="814" y="53">下一轮主助手</text></g>
+<g class="note"><text x="146" y="77">处理当前问题</text><text x="480" y="77">无需等本轮复核</text><text x="814" y="77">结合最新意图纠正</text></g>
+<path d="M257 59H365" class="edge"/><path d="M591 59H699" class="edge"/>
+<text x="313" y="47" class="label">正常回答</text><text x="647" y="47" class="label">用户追问</text>
+<g stroke="#83bdaf" fill="white">
+<rect x="35" y="172" width="222" height="74" rx="10"/>
+<rect x="369" y="172" width="222" height="74" rx="10"/>
+<rect x="703" y="172" width="222" height="74" rx="10"/>
+</g>
+<g class="head"><text x="146" y="203">版本化账本</text><text x="480" y="203">独立裁判 · LLM</text><text x="814" y="203">程序校验与送达</text></g>
+<g class="note"><text x="146" y="227">原话、决定与判断依据</text><text x="480" y="227">判断偏差，提议更新</text><text x="814" y="227">核验引文、版本与时效</text></g>
+<text x="146" y="140" class="tag">Drift-Guard · 异步复核</text>
+<path d="M480 96V168" class="flow"/><text x="570" y="125" class="tag">Stop Hook</text><text x="570" y="145" class="note">本轮对话</text>
+<path d="M814 172V100" class="flow"/><text x="743" y="125" class="tag">有效建议</text><text x="743" y="145" class="note">至多一次</text>
+<path d="M257 209H365" class="flow"/><text x="313" y="198" class="tag">读取依据</text>
+<path d="M591 209H699" class="flow"/><text x="647" y="198" class="tag">判决与增量</text>
+<path d="M814 246V276H146V250" class="flow"/><rect x="377" y="260" width="206" height="32" fill="#e5f4f0"/><text x="480" y="281" class="tag">仅写入通过校验的变更</text>
+</svg>

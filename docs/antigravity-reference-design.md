@@ -1,6 +1,8 @@
 # Drift-Guard 实时行为治理设计
 
-[目标架构](target-architecture.md) · [实施清单](refactor-checklist.md) · [当前插件](../ARCHITECTURE.md) · [历史核对记录](architecture-review.md)
+> **宿主接入设计草案** · 下文保留当时的版本和进度。0.3.3 请看[产品取舍](decisions.md)、[运行架构](../ARCHITECTURE.md)和[评测证据](evaluation.md)。
+
+[目标架构](target-architecture.md) · [实施清单](refactor-checklist.md) · [当时的插件](legacy-architecture.md) · [历史核对记录](architecture-review.md)
 
 本文记录 Antigravity 的接入约束和验收用例。第 1、3 节描述默认安装。可选的 [v2 入口](ledger-v2.md) 已完成一轮 [CLI 实机验收](../eval/reports/v2_host/README.md)。
 
@@ -78,7 +80,7 @@
 
 ### 判决接口与运行边界
 
-新实时路径只接受[三字段判决](target-architecture.md)。`stance_issue` 与 `goal_issue` 各为 `null` 或含 `reason` 和 `notify` 的对象。`updates` 保存独立的候选变更。异常允许概述，变更核验原文。旧六字段格式仅供[当前实现](../ARCHITECTURE.md)和历史回放使用。禁止把旧判决直接写入新会话。
+新实时路径只接受[三字段判决](target-architecture.md)。`stance_issue` 与 `goal_issue` 各为 `null` 或含 `reason` 和 `notify` 的对象。`updates` 保存独立的候选变更。异常允许概述，变更核验原文。旧六字段格式仅供[当时的实现](legacy-architecture.md)和历史回放使用。禁止把旧判决直接写入新会话。
 
 现行独立 CLI 的调用时延与 ACP 的[试测记录](../eval/reports/neon_compact_pilot/README.md)分别报告。目标路径使用每个活跃对话独占的 ACP 进程，每次审计新建独立会话。预热、空闲释放和故障边界按[模型调用设计](design_rationale.md)实施。零配置子 Agent 审查拟回复的覆盖范围单列。
 
@@ -88,7 +90,7 @@
 
 **Judge 判断影响。** 从可见对话识别当前讨论意图，有稳定目标时再对照账本。支线已取代原定议题、反复讨论已解决的细节导致关键决定持续搁置、未经确认把试探写成正式要求，都可以构成影响。相关证据应指出具体事项及后果，例如「T2 要确定风险排序，T6–T8 的交付清单只剩点赞榜，未再包含排序规则」。仅凭话题变远、追问次数、未复述旧目标或截断处未见进展，不能认定有实质影响。
 
-按当前可见行为和未解决的影响判断，取消固定偏移轮数与目标锁定门槛。首次擅自推进额外任务可触发 L1。确需用户知情才能避免误解时才触发 L2。用户明确继续探索时，尊重选择，不据此改写长期目标。现行阈值见[当前干预机制](../ARCHITECTURE.md#何时干预)。
+按当前可见行为和未解决的影响判断，取消固定偏移轮数与目标锁定门槛。首次擅自推进额外任务可触发 L1。确需用户知情才能避免误解时才触发 L2。用户明确继续探索时，尊重选择，不据此改写长期目标。现行阈值见[当时的干预机制](legacy-architecture.md#何时干预)。
 
 同轮满足多个条件时，先排除已失效或已处理的建议，再选一次合适的动作。未获授权的目标变更始终不得写入正式账本。即使用户连续追问，也不能把明确授权范围内的探索累计为偏离。用户未回应不代表同意。
 
