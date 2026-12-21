@@ -1,6 +1,6 @@
 # Drift-Guard · 立场守护
 
-**简体中文** · [English](README.en.md) · [68 秒演示](docs/demo.md) · [一页实验复盘](docs/briefs/Drift-Guard-Experiment-zh.pdf) · [下载正式发布包](https://github.com/simon200401/Drift-guard/releases/tag/v0.3.3)
+**简体中文** · [English](README.en.md) · [78 秒演示](docs/demo.md) · [一页实验复盘](docs/briefs/Drift-Guard-Experiment-zh.pdf) · [下载正式发布包](https://github.com/simon200401/Drift-guard/releases/tag/v0.3.3)
 
 **在多轮决策中，AI 如何既保持独立判断，又尊重用户不断变化的意图？**
 
