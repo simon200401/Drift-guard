@@ -89,7 +89,23 @@ def verify():
     )
     for r in rows[:-1]:
         assert r["audits"][-1]["model"] == "acp:gemini-helium-medium"
-    print("7 branches and the four-turn isolated CLI trial verified.")
+    installed = read("installed")["rows"]
+    assert [r["enabled"] for r in installed] == [True, True, False]
+    assert [r["status"]["last_completed_turn"] for r in installed] == [1, 2, 2]
+    assert all(
+        not r["status"]["failed"] and not r["status"]["pending"] for r in installed
+    )
+    assert all(
+        r["audits"][-1]["model"] == "acp:gemini-helium-medium" for r in installed[:2]
+    )
+    assert ["drift_guard_get_ledger", "DONE"] in installed[1]["tools"]
+    assert (
+        "一楼" in installed[1]["answer"]
+        and installed[1]["memory"] == installed[2]["memory"]
+    )
+    print(
+        "7 branches, four fresh-profile turns and three installed-profile turns verified."
+    )
 
 
 if __name__ == "__main__":

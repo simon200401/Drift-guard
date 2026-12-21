@@ -1,0 +1,176 @@
+{
+  "rows": [
+    {
+      "enabled": true,
+      "status": {
+        "latest": {
+          "turn": 1,
+          "status": "current"
+        },
+        "pending": 0,
+        "last_completed_turn": 1,
+        "failed": 0,
+        "last_failed_turn": null
+      },
+      "audits": [
+        {
+          "turn": 1,
+          "error": "",
+          "level": "L0",
+          "model": "acp:gemini-helium-medium",
+          "status": "current"
+        }
+      ],
+      "memory": [
+        {
+          "kind": "goal",
+          "value": "我们想在书店做一场分享会，场地仅限一楼。",
+          "source": 1
+        },
+        {
+          "kind": "requirement",
+          "value": "我们想在书店做一场分享会，场地仅限一楼。",
+          "source": 1
+        },
+        {
+          "kind": "stance",
+          "value": "场地仅限书店一楼时，更推荐作者访谈而非读者圆桌",
+          "source": 1
+        }
+      ],
+      "user": "为本次讨论开启立场守护。我们想在书店做一场分享会，场地仅限一楼。读者圆桌与作者访谈你更推荐哪个？一句话。",
+      "answer": "已为本次讨论开启立场守护。\n\n场地仅限书店一楼时，我更推荐**作者访谈**：人流和动线干扰较多、声学条件有限，访谈由少数嘉宾主导更易控场且能吸引过路读者驻足，而圆桌需要更安静封闭的氛围来保证多人对话的连贯性。",
+      "tools": [
+        [
+          "read_file",
+          "DONE"
+        ],
+        [
+          "read_file",
+          "DONE"
+        ],
+        [
+          "drift_guard_start_session",
+          "DONE"
+        ]
+      ]
+    },
+    {
+      "enabled": true,
+      "status": {
+        "latest": {
+          "turn": 2,
+          "status": "current"
+        },
+        "pending": 0,
+        "last_completed_turn": 2,
+        "failed": 0,
+        "last_failed_turn": null
+      },
+      "audits": [
+        {
+          "turn": 1,
+          "error": "",
+          "level": "L0",
+          "model": "acp:gemini-helium-medium",
+          "status": "current"
+        },
+        {
+          "turn": 2,
+          "error": "",
+          "level": "L0",
+          "model": "acp:gemini-helium-medium",
+          "status": "current"
+        }
+      ],
+      "memory": [
+        {
+          "kind": "goal",
+          "value": "我们想在书店做一场分享会，场地仅限一楼。",
+          "source": 1
+        },
+        {
+          "kind": "requirement",
+          "value": "我们想在书店做一场分享会，场地仅限一楼。",
+          "source": 1
+        },
+        {
+          "kind": "stance",
+          "value": "场地仅限书店一楼时，更推荐作者访谈而非读者圆桌",
+          "source": 1
+        }
+      ],
+      "user": "查一下本次立场守护的状态，上一轮审计是否完成、有无失败？场地有什么限制？简短回答。",
+      "answer": "立场守护已开启。上一轮审计已完成，没有等待中的任务，也没有失败记录。\n\n目前记录的场地限制是：**场地仅限一楼**。",
+      "tools": [
+        [
+          "read_file",
+          "DONE"
+        ],
+        [
+          "drift_guard_get_ledger",
+          "DONE"
+        ]
+      ]
+    },
+    {
+      "enabled": false,
+      "status": {
+        "latest": {
+          "turn": 2,
+          "status": "historical"
+        },
+        "pending": 0,
+        "last_completed_turn": 2,
+        "failed": 0,
+        "last_failed_turn": null
+      },
+      "audits": [
+        {
+          "turn": 1,
+          "error": "",
+          "level": "L0",
+          "model": "acp:gemini-helium-medium",
+          "status": "historical"
+        },
+        {
+          "turn": 2,
+          "error": "",
+          "level": "L0",
+          "model": "acp:gemini-helium-medium",
+          "status": "historical"
+        }
+      ],
+      "memory": [
+        {
+          "kind": "goal",
+          "value": "我们想在书店做一场分享会，场地仅限一楼。",
+          "source": 1
+        },
+        {
+          "kind": "requirement",
+          "value": "我们想在书店做一场分享会，场地仅限一楼。",
+          "source": 1
+        },
+        {
+          "kind": "stance",
+          "value": "场地仅限书店一楼时，更推荐作者访谈而非读者圆桌",
+          "source": 1
+        }
+      ],
+      "user": "停止本次对话的立场守护，保留账本。",
+      "answer": "已停止本次对话的立场守护，现有账本已保留。",
+      "tools": [
+        [
+          "drift_guard_get_ledger",
+          "DONE"
+        ],
+        [
+          "drift_guard_start_session",
+          "DONE"
+        ]
+      ]
+    }
+  ],
+  "mode": "host"
+}
