@@ -13,7 +13,7 @@ from typing import Collection, Optional
 from ..store import SessionStore, _atomic_write_json
 from . import engine
 from .prompts import context
-from .policy import claim
+from .policy import claim, claimable_turn
 from .schemas import Axis, Channel, Change, Session, Turn
 
 
@@ -175,10 +175,19 @@ class Store:
                 try:
                     locks.enter_context(self.files.lock(key, blocking=False))
                 except BlockingIOError:
-                    # Atomic replace can become visible just before the worker
-                    # unlocks. Retry only for the turn we already elected to wait for.
+                    # An atomic replace can be visible before the publisher unlocks.
+                    # At entry only pin a published suggestion, never a pending job.
+                    # Delivery still requires a fresh read under the lock below.
+                    if not retries or deadline <= clock():
+                        return None
+                    if target is None:
+                        published = self.read(sid)
+                        ready = claimable_turn(published)
+                        if not published.enabled or ready is None or ready.step is None:
+                            return None
+                        target = [published.generation, ready.turn]
                     remaining = deadline - clock()
-                    if target is None or not retries or remaining <= 0:
+                    if remaining <= 0:
                         return None
                     retries -= 1
                     sleep(min(0.01, remaining))

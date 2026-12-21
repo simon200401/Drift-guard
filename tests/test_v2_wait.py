@@ -54,7 +54,7 @@ class WaitTests(unittest.TestCase):
 
     def test_budget_parser_and_host_deadline(self):
         with patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(_v2_wait_seconds(), 11)
+            self.assertEqual(_v2_wait_seconds(), 14)
             for value, want in [
                 ("10", 10),
                 ("11.5", 11.5),
@@ -126,6 +126,76 @@ class WaitTests(unittest.TestCase):
             self.assertEqual(plan.level, "L2")
             self.assertIsNone(self.wait(0))
         self.assertLessEqual(self.t, 0.14)
+
+    def test_first_check_arrives_just_after_publish(self):
+        self.enqueue()
+        self.collide_with_publish(True)
+        # A later tool callback must never wait, even for an already visible L2.
+        self.assertIsNone(self.wait(0))
+        self.assertEqual(self.t, 0)
+        plan = self.wait()
+        self.assertIsNotNone(plan)
+        self.assertEqual(plan.level, "L2")
+        self.assertAlmostEqual(self.t, 0.01)
+        self.assertIsNone(self.wait(0))
+
+    def test_first_check_does_not_claim_replacement(self):
+        self.enqueue()
+        self.collide_with_publish(True)
+        unlock = self.after_tick
+
+        def replace():
+            unlock()
+            self.enqueue(1)
+            self.finish()
+
+        self.after_tick = replace
+        self.assertIsNone(self.wait())
+        self.assertAlmostEqual(self.t, 0.01)
+        self.assertEqual(self.wait(0).level, "L2")
+
+    def test_first_check_cannot_repeat_mcp_claim(self):
+        self.enqueue()
+        self.collide_with_publish(True)
+        unlock = self.after_tick
+
+        def take():
+            unlock()
+            self.store.consume(self.sid, channel="mcp", snapshot=self.store.read(self.sid).snapshot)
+
+        self.after_tick = take
+        self.assertIsNone(self.wait())
+        self.assertEqual(self.store.read(self.sid).turns[-1].receipt.channel, "mcp")
+
+    def test_first_check_stops_at_short_deadline(self):
+        self.enqueue()
+        self.collide_with_publish(False)
+        self.assertIsNone(self.wait(0.014))
+        self.assertAlmostEqual(self.t, 0.014)
+        self.assertIsNone(self.store.read(self.sid).turns[-1].receipt)
+
+    def test_first_check_drops_recreated_same_number(self):
+        self.enqueue()
+        self.collide_with_publish(True)
+        unlock = self.after_tick
+
+        def reset():
+            unlock()
+            self.store.start(self.sid, reset=True)
+            self.enqueue()
+            self.finish()
+
+        self.after_tick = reset
+        self.assertIsNone(self.wait())
+        self.assertEqual(self.store.read(self.sid).turns[-1].turn, 1)
+        self.assertEqual(self.wait(0).level, "L2")
+
+    def test_first_check_contention_without_an_alert_is_immediate(self):
+        self.enqueue()
+        self.finish(OK)
+        with self.store.lock(self.sid):
+            self.assertIsNone(self.wait())
+        self.assertEqual(self.t, 0)
 
     def test_persistent_publish_collision_is_bounded(self):
         self.enqueue()

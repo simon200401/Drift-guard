@@ -25,6 +25,12 @@ Drift-Guard 为 Antigravity、Gemini CLI 和 Codex CLI 保存讨论目标、约�
 
 **实测结果**　后台完成了 13 轮审计。唯一一条协商建议未送达，主 Agent 自行解释了取舍。[查看时间线](docs/backlog.md)
 
+## 什么时候能把错误补回来？
+
+在作品集对话里，助手把第二个案例排到了投递之后。用户转去问封面工具时，收到提醒的助手先纠正了顺序，再回答工具问题。同样的历史和追问下，原生回复只谈封面。另一个排期案例中，判决比首次检查晚到，助手仍然沿用了未经确认的承诺。
+
+[查看 0.3.1 的配对续答、连续对话与漏判](eval/reports/value_031/README.md)。这些合成案例展示了作用和局限，尚不能估计真实用户的受益比例。
+
 ## 为什么需要独立复核？
 
 一句「请保持独立判断」仍依赖主 Agent 自己察觉偏差。
@@ -52,7 +58,7 @@ flowchart TD
 
 ## 快速开始
 
-Antigravity 0.3.1 候选包使用独立的[切换与回退步骤](docs/antigravity-release.md)。以下命令安装默认版本。Antigravity 的[三字段判决与 ACP 后台审计](docs/ledger-v2.md)可单独启用，已完成[七轮 CLI 实机验证](eval/reports/v2_host/README.md)。
+Antigravity 0.3.1使用独立的[切换与回退步骤](docs/antigravity-release.md)。以下命令安装默认版本。Antigravity 的[三字段判决与 ACP 后台审计](docs/ledger-v2.md)可单独启用，已完成[七轮 CLI 实机验证](eval/reports/v2_host/README.md)。
 
 需要 Python 3.9+ 和已安装的宿主。以下以 Antigravity 为例。审计会把会话内容和有效账本传给所选裁判，可能消耗模型额度。本地 CLI 也可能访问远程模型服务。
 

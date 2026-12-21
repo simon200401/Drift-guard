@@ -6,7 +6,7 @@ import json
 import time
 from typing import Collection, Optional
 
-from .schemas import Axis, Channel, Intervention, Receipt, Session, Verdict
+from .schemas import Axis, Channel, Intervention, Receipt, Session, Turn, Verdict
 
 AXES = ("stance_issue", "goal_issue")
 
@@ -39,8 +39,8 @@ def select(verdict: Verdict, resolved: Collection[Axis] = ()) -> Intervention:
     )
 
 
-def claim(state: Session, channel: Channel, resolved: Collection[Axis] = ()) -> Optional[Intervention]:
-    """Caller holds the session lock through persistence. Never search older turns."""
+def claimable_turn(state: Session) -> Optional[Turn]:
+    """Inspect only the latest turn. A read outside the lock cannot authorize delivery."""
     if not state.turns:
         return None
     turn = state.turns[-1]
@@ -50,6 +50,14 @@ def claim(state: Session, channel: Channel, resolved: Collection[Axis] = ()) -> 
         or turn.level not in ("L1", "L2")
         or turn.receipt is not None
     ):
+        return None
+    return turn
+
+
+def claim(state: Session, channel: Channel, resolved: Collection[Axis] = ()) -> Optional[Intervention]:
+    """Caller holds the session lock through persistence. Never search older turns."""
+    turn = claimable_turn(state)
+    if turn is None:
         return None
     plan = select(turn.verdict, resolved)
     # A fully resolved plan must not reappear on another channel.
