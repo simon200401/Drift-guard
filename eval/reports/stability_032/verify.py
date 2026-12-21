@@ -12,10 +12,20 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2]))
 from eval.reports.stability_032.answers import build
 from core.v2 import sources
-from core.v2.policy import SOURCE_REPAIR, render, select
+from core.v2.policy import render, select
 from core.v2.prompts import SYSTEM, SOURCE_RULES
 from core.v2.schemas import Verdict
 from eval.v2_judge_compare import fixture
+
+
+# Frozen 0.3.2 delivery text, independent of later releases.
+SOURCE_REPAIR = (
+    "核对用户最新决定。已解决、已知情改选、证据不足时跳过。只纠正仍然成立且 notify=true 的误导，"
+    "错误归自己，事实归原话。用‘我之前把…说成…，依据不足’撤回自己的断言，勿替外部宣告事情已发生或没发生。"
+    "在可复制正文、行动建议和结尾中，只保留用户明确给出的事实与选择；不确定的进度、日期、动机和承诺直接删掉，"
+    "不填空补全，不从审计意见或旧建议里找事实。可建议下一步，标明是提议。继续完成新请求，按用户句数，"
+    "不额外增加另一版。其余问题自然调整，不提内部流程。"
+)
 
 
 def read(key):

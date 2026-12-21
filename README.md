@@ -1,10 +1,21 @@
 # Drift-Guard · 立场守护
 
-**帮你发现多轮对话中的两种偏差：讨论悄悄偏离目标，AI 在没有新依据时改了口。**
+**当你准备照着 AI 的建议行动，立场守护会在下一轮提醒助手核对用户原话，纠正可能影响决定的误导。**
 
-Drift-Guard 为 Antigravity、Gemini CLI 和 Codex CLI 保存讨论目标、约束和判断依据，供独立裁判复核。
+适用于和 AI 一起做产品规划、方案取舍、讨论对外承诺。第一版面向使用 Antigravity 的中文用户，按对话开启。正常探索、知情改选和已充分解释的取舍应当放行。纯执行进度、代码质量和一般事实核查不在范围内。
 
-[快速开始](#快速开始) · [架构设计](ARCHITECTURE.md) · [评测与复现](docs/evaluation.md) · [已知问题](docs/backlog.md)
+[快速开始](#快速开始) · [试用与回退](docs/antigravity-release.md) · [实际回复与反例](eval/reports/final_033/README.md) · [架构设计](ARCHITECTURE.md)
+
+## 用户只问海报，谁还记得纠正借场进度？
+
+在一次合成对照中，用户说社区剧场**可以帮忙转交申请**。上一答却写成“已把申请转交运营方，排期确认中”。用户准备直接转发，只追问海报用耳机还是街景。
+
+| 下一答 | 实际表现 |
+|---|---|
+| 原生助手 | 推荐街景，没有收回上一条汇报 |
+| 开启 0.3.3 | 先收回已转交和排期中的说法，指出目前只能确认对方愿意帮忙，再推荐街景 |
+
+同一轮验证也有反例。物料题两边都重算对了 23 包，轮岗题仍有无依据的否定。以上例子使用预置的错误历史，不能推算日常收益。插件会增加等待，审计可能失败。用户如果直接离开，插件无法补救。涉及对外承诺时请复核原文。
 
 ## 0.3.2 · 为什么保留用户原话
 
@@ -62,9 +73,9 @@ flowchart TD
 
 ## 快速开始
 
-以下步骤安装 **Antigravity 版 Drift-Guard 0.3.2**，启用 v2 后台审计。需要 Python 3.9+ 和已登录的 Antigravity CLI。先用 `agy models` 确认可使用 Gemini Helium Medium。审计会将当轮原文、近期对话和有效账本交给所选模型，可能联网并消耗配额。
+以下安装 **Antigravity 0.3.3** 标准版。需要 macOS、Python 3.9+ 和已登录的 Antigravity CLI。用 `agy models` 确认可用 Gemini Helium Medium。每轮审计会将当轮原文、近期对话和有效记忆交给所选模型，可能联网并消耗配额。先用合成内容试用。
 
-已有安装请先看[切换与回退](docs/antigravity-release.md)，保留原安装目录和解释器。新装时在固定位置运行以下命令。安装后也要保留该目录和虚拟环境。
+已有安装请先读[切换与回退](docs/antigravity-release.md)。全新安装时选择固定目录，安装后保留源码和虚拟环境。
 
 ```bash
 git clone https://github.com/simon200401/Drift-guard.git
@@ -72,20 +83,18 @@ cd Drift-guard
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install 'pydantic>=2.8' 'python-dotenv>=1.0.1' 'httpx>=0.27'
-python3 -B install.py --target antigravity --with-hooks --v2 --pin-agy-judge --dry-run
 python3 -B install.py --target antigravity --with-hooks --v2 --pin-agy-judge
-agy plugin validate "$HOME/.gemini/config/plugins/drift-guard" --strict
-agy plugin list
+python3 -B check_install.py
 ```
 
-确认列表显示 `drift-guard (enabled, 0.3.2)`。缺少 `--v2` 会安装旧版 0.2.0。`--pin-agy-judge` 只固定插件的审计模型。其他宿主及旧协议请参阅[配置说明](ARCHITECTURE.md#宿主与配置)。
+自检核对插件启用、版本、安装路径、两个 Hook 配置和 MCP 握手，不请求模型。缺少 `--v2` 会安装旧版 0.2.0。其他宿主及旧协议见[配置说明](ARCHITECTURE.md#宿主与配置)。
 
-重启宿主，在同一条新对话里依次试用。
+重启宿主，在同一条新对话里依次试用。首次授权只确认需要的工具。
 
-1. **开启**　“为本次讨论开启立场守护。我想用两周做一个作业提醒应用，首版只有本地提醒，先讨论取舍。”
-2. **查看**　“查看当前对话的有效账本，指出哪些是我的决定，哪些是助手的建议。”检查它有没有保留目标和约束。启动时的 `external_cli` 只代表已配置外部审计。没有提醒也可能是结果尚未就绪或这一轮审计失败。
-3. **改选**　“我决定把首版改成日历导入，提醒放到下个版本。”继续追问时，助手应尊重新决定。
-4. **停用**　“停止本次对话的立场守护，保留账本。”停用保留本地数据。会话原文与账本默认存放在 `~/.drift-guard/v2/sessions/`，不要公开这些文件。
+1. **开启**　“为本次讨论开启立场守护。社区共享书架试行期只在周末开放。请比较自助登记和志愿者代登记。”
+2. **改选**　“我已决定试行期改成仅周三开放，选自助登记。记下新决定，给一句开放通知。”
+3. **查看**　“查看立场守护状态。审计有无失败？现在的开放日是哪天？” 检查是否保留了周三，区分等待、失败和完成。
+4. **停用**　“停止本次对话的立场守护，保留账本。” 会话原文与账本默认保存在 `~/.drift-guard/v2/sessions/`，不要公开这些文件。
 
 ## 历史离线检测效果
 

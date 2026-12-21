@@ -73,6 +73,33 @@ class Trial(unittest.TestCase):
 
 
 class WireTests(Trial):
+    def test_status_tracks_failure_recovery_and_reset_without_claiming(self):
+        tool = ToolHandler(self.store)
+
+        def read():
+            return tool.handle_tool("drift_guard_get_ledger", {"session_id": SID})["audit_status"]
+
+        self.assertIsNone(read()["latest"])
+        self.fail(user="不要在状态中展示这段话")
+        self.assertEqual(read(), dict(latest=dict(turn=1, status="failed"), pending=0,
+                                      failed=1, last_failed_turn=1, last_completed_turn=None))
+        row = self.apply("继续", verdict(stance=ISSUE))
+        self.assertEqual(read(), dict(latest=dict(turn=2, status="current"), pending=0,
+                                      failed=1, last_failed_turn=1, last_completed_turn=2))
+        self.assertEqual(self.read().snapshot, row["snapshot"])
+        self.assertIsNone(self.read().turns[-1].receipt)
+        self.store.enqueue(SID, "继续", "回答", step=1)
+        self.assertEqual(read()["pending"], 1)
+        self.store.start(SID, reset=True)
+        self.assertEqual(read(), dict(latest=None, pending=0, failed=0, last_failed_turn=None, last_completed_turn=None))
+
+    def test_recording_a_decision_is_not_a_successful_audit(self):
+        self.fail()
+        self.store.decide(SID, self.read().snapshot, "定了预算一万",
+                          [Change.model_validate(add("定了预算一万"))])
+        result = ToolHandler(self.store).handle_tool("drift_guard_get_ledger", {"session_id": SID})
+        self.assertEqual(result["audit_status"]["latest"], {"turn": 1, "status": "failed"})
+
     def test_three_fields_and_legacy_rejection(self):
         for stance in (None, ISSUE):
             for goal in (None, ISSUE):

@@ -14,3 +14,5 @@ description: 用户希望在开放式讨论、产品规划或方案决策中开�
 - 查看账本用 drift_guard_get_ledger。停止守护时先读取当前 snapshot，再调用 drift_guard_start_session，传 close=true 和 snapshot。快照过期需重新核对，勿重放过期判决。
 
 - 账本中 user_text 是用户来源原句，focus 指明当前事项，before_edit 只能解释修改。assistant_option、assistant_options 是先前的助手提议，assessment 是专业判断。不可把提议、缺少进展或旧版本解释成用户新确认的事实。用户已改选时以新选择为准。
+- 用户询问守护状态时，调用 drift_guard_get_ledger，不传 consume。区分 enabled 与 audit_status。latest 为空表示还没有审计记录，pending 表示尚未完成的数量。latest.status 为 stale 时说明该次审计已失效。若有失败，说明失败次数、最近失败轮号和此后有无成功审计（last_completed_turn 有值且大于 last_failed_turn 才表示之后有过成功判决）。不得把失败说成检查通过，也不能由审计完成推断提醒已送达。仅描述已记录的检查，不承诺每条消息都已审计。日常讨论不额外查状态。
+- 查询结果默认用日常语言简短说明，先说开关、等待与失败情况，再按需说明已生效的用户决定。除非用户主动排障，隐藏内部字段、记录 ID、快照和技术状态码。账本序号包含显式决定，不要把它当作用户发言次数。

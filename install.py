@@ -235,7 +235,7 @@ def install_antigravity(
         from core.v2 import AGY_JUDGE_MODEL, PLUGIN_VERSION
 
         manifest.update(version=PLUGIN_VERSION, description="在开放讨论、产品规划和方案决策中守护独立判断与讨论目标。",
-                        suggestedPrompts=["为本次讨论开启立场守护", "查看当前对话的有效账本"])
+                        suggestedPrompts=["为本次讨论开启立场守护", "查看守护状态与当前账本，有没有审计失败？", "停止本次对话的立场守护，保留账本"])
     mcp_cfg = {"mcpServers": {"drift-guard": {"command": PYTHON_BIN, "args": [str(MCP_SCRIPT), *flags]}}}
     hooks_cfg = {
         "drift-guard-governor": {

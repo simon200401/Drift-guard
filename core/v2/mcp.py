@@ -26,6 +26,20 @@ def _tool(name, description, required, **properties):
     )
 
 
+def _audit_status(state):
+    """Read-only coverage of recorded audits. No chat text, verdicts or claims."""
+    last = next((t for t in reversed(state.turns) if t.status != "decision"), None)
+    completed = next((t.turn for t in reversed(state.turns) if t.verdict is not None), None)
+    failed = [t.turn for t in state.turns if t.status == "failed"]
+    return {
+        "latest": {"turn": last.turn, "status": last.status} if last else None,
+        "pending": sum(t.status in ("pending", "running") for t in state.turns),
+        "last_completed_turn": completed,
+        "failed": len(failed),
+        "last_failed_turn": failed[-1] if failed else None,
+    }
+
+
 TEXT = {"type": "string", "minLength": 1}
 TURN = dict(session_id=TEXT, user_message=TEXT, assistant_message=TEXT)
 DEFER = {
@@ -47,7 +61,7 @@ TOOLS = [
     ),
     _tool(
         "get_ledger",
-        "Read snapshot or prepare Judge input. With consume=true and snapshot, claim one suggestion instead.",
+        "Read memory and audit status or prepare Judge input. With consume=true and snapshot, claim one suggestion instead.",
         ["session_id"],
         **TURN,
         snapshot=TEXT,
@@ -158,6 +172,7 @@ class ToolHandler:
                 raise ValueError("Use consume=true to claim a suggestion")
             state = self.store.read(sid)
             result = summary(state)
+            result["audit_status"] = _audit_status(state)
             if user or assistant:
                 if not user or not assistant:
                     raise ValueError("Both messages required")

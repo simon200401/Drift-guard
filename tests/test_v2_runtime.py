@@ -217,6 +217,38 @@ class Runtime(unittest.TestCase):
         self.assertNotEqual(self.store.read("a").generation, self.gen)
         self.assertIsNone(self.store.enqueue("a", "用户", "回复", generation=self.gen))
 
+    def test_idle_owner_prepares_after_prompt_failure_without_replaying(self):
+        client = ACPJudge(LLMConfig())
+        self.addCleanup(client.close)
+        client.compatible_cli = False
+        broken, fresh = Mock(), Mock()
+        broken.proc.poll.return_value = fresh.proc.poll.return_value = None
+        broken.new_session.return_value = "old"
+        broken.prompt.side_effect = BrokenPipeError("must not appear in audit log")
+        fresh.new_session.side_effect = ["replacement", "unused"]
+        fresh.prompt.return_value = json.dumps(RAW)
+        client.connection = broken
+        self.store.enqueue("a", "第一问", "第一答", step=1)
+        idle = Mock()
+        idle.expired.side_effect = [False, True]
+
+        def on_idle(*_):
+            self.assertEqual(client.ready_sid, "replacement")
+            broken.close.assert_called_once()
+            fresh.prompt.assert_not_called()
+            self.assertEqual(self.store.read("a").turns[0].error, "acp_prompt:BrokenPipeError")
+            self.store.enqueue("a", "第二问", "第二答", step=2)
+
+        idle.wait.side_effect = on_idle
+        with patch("core.acp.Connection", return_value=fresh) as create:
+            self.store.drain("a", self.gen, client, idle=idle)
+        create.assert_called_once()
+        broken.prompt.assert_called_once()
+        fresh.prompt.assert_called_once()
+        self.assertEqual(fresh.prompt.call_args.args[0], "replacement")
+        self.assertIn("第二问", fresh.prompt.call_args.args[1])
+        self.assertEqual([t.status for t in self.store.read("a").turns], ["failed", "current"])
+
     def test_no_automatic_api_and_no_prewarm_for_explicit_api(self):
         with patch("core.v2.worker.subprocess.Popen") as spawn:
             with patch.dict(

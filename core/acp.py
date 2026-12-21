@@ -29,6 +29,30 @@ class Cancelled(RuntimeError):
     """The owner was closed or replaced before completion."""
 
 
+class ACPDisconnected(RuntimeError):
+    """The child closed the protocol stream."""
+
+
+class ACPInvalidMessage(RuntimeError):
+    """The transport received malformed data or a mismatched response."""
+
+
+class ACPRemoteError(RuntimeError):
+    """RPC failed. Never include remote error data in persisted diagnostics."""
+
+
+class ACPUnexpectedRequest(RuntimeError):
+    """The isolated Judge tried to use a tool or asked the client for permission."""
+
+
+class ACPConfigurationChanged(RuntimeError):
+    """The session no longer uses the requested settings."""
+
+
+class ACPInterruptedReply(RuntimeError):
+    """The model stopped before a complete answer."""
+
+
 class Connection:
     """Serial stdio connection. Start a fresh session and directory per audit."""
 
@@ -66,8 +90,10 @@ class Connection:
         try:
             for line in self.proc.stdout:
                 self.inbox.put(json.loads(line))
-        except (OSError, ValueError):
-            pass  # Malformed stdout and EOF both invalidate the transport.
+        except ValueError:
+            self.inbox.put(ACPInvalidMessage("Invalid ACP output"))
+        except OSError:
+            pass
         finally:
             self.inbox.put(None)
 
@@ -121,7 +147,11 @@ class Connection:
                     raise Cancelled()
                 continue
             if msg is None:
-                raise RuntimeError("ACP process ended")
+                raise ACPDisconnected("ACP process ended")
+            if isinstance(msg, ACPInvalidMessage):
+                raise msg
+            if not isinstance(msg, dict):
+                raise ACPInvalidMessage("Invalid ACP message")
             if "method" in msg:
                 if "id" in msg:
                     if msg["method"] == "session/request_permission":
@@ -131,15 +161,19 @@ class Connection:
                             id=msg["id"],
                             error={"code": -32601, "message": "unsupported"},
                         )
-                    raise RuntimeError("Unexpected client request during isolated audit")
+                    raise ACPUnexpectedRequest("Unexpected client request during isolated audit")
                 if msg["method"] == "session/update":
                     if msg["params"]["update"]["sessionUpdate"] in ("tool_call", "tool_call_update"):
-                        raise RuntimeError("Unexpected tool call")
+                        raise ACPUnexpectedRequest("Unexpected tool call")
                     if notice:
                         notice(msg["params"])
                 continue
-            if msg.get("id") != self.sequence or "error" in msg:
-                raise RuntimeError(f"ACP call failed: {method}")
+            if msg.get("id") != self.sequence:
+                raise ACPInvalidMessage("Unexpected ACP response id")
+            if "error" in msg:
+                raise ACPRemoteError(f"ACP call failed: {method}")
+            if not isinstance(msg.get("result"), dict):
+                raise ACPInvalidMessage("Missing ACP result")
             return msg["result"]
 
     @property
@@ -177,16 +211,16 @@ class Connection:
 
         def notice(params):
             if params["sessionId"] != sid:
-                raise RuntimeError("Unexpected session ID")
+                raise ACPInvalidMessage("Unexpected session ID")
             update = params["update"]
             kind = update["sessionUpdate"]
             if kind == "agent_message_chunk":
                 chunks.append(update["content"]["text"])
             if kind in ("tool_call", "tool_call_update"):
-                raise RuntimeError("Unexpected tool call")
+                raise ACPUnexpectedRequest("Unexpected tool call")
             if kind == "config_option_update":
                 if any(k in self.expected and self.expected[k] != v for k, v in options(update).items()):
-                    raise RuntimeError("Model configuration changed")
+                    raise ACPConfigurationChanged("Model configuration changed")
 
         reply = self.call(
             "session/prompt",
@@ -194,7 +228,7 @@ class Connection:
             notice,
         )
         if reply.get("stopReason") != "end_turn":
-            raise RuntimeError("Incomplete response")
+            raise ACPInterruptedReply("Incomplete response")
         return "".join(chunks).strip()
 
 
@@ -233,6 +267,7 @@ class ACPJudge(LLMClient):
         self.ready_sid = None
         self.compatible_cli = None
         self.warm_failed = False
+        self.stage = "idle"
 
     def close(self):
         self.ready_sid = None
@@ -276,9 +311,10 @@ class ACPJudge(LLMClient):
             self.warm_failed = True
             self.close()
 
-    def prepare_next(self):
-        # Don't relaunch a failed connection or retry a completed prompt speculatively.
-        if self.connection is not None:
+    def prepare_next(self, *, recover=False):
+        # Only the live, idle owner may replace a lost transport. No old prompt
+        # is available here. A failed prewarm consumes a pre-send attempt.
+        if self.connection is not None or (recover and self.stage == "acp_prompt"):
             self.prewarm()
 
     def _take_session(self):

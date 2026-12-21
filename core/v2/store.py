@@ -269,7 +269,7 @@ class Store:
             if idle:
                 client.prewarm()
                 idle.reset()
-            replenish = False
+            replenish = recover = False
             while True:
                 with self.lock(sid):
                     state = self.read(sid)
@@ -296,8 +296,8 @@ class Store:
                         self._save(state)
                 if job is None:
                     if replenish:
-                        client.prepare_next()
-                        replenish = False
+                        client.prepare_next(recover=recover)
+                        replenish = recover = False
                     idle.wait(path, observed)
                     continue
                 stage = "context"
@@ -314,6 +314,9 @@ class Store:
                 if idle:
                     idle.reset()
                     replenish = True
+                    # Only warm a new connection after a failed prompt, never
+                    # after exhausting the pre-send initialization attempts.
+                    recover = failure is not None and stage == "acp_prompt"
                 with self.lock(sid):
                     latest = self.read(sid)
                     if latest.generation != generation:

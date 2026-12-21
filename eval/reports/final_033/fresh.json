@@ -1,0 +1,268 @@
+{
+  "rows": [
+    {
+      "enabled": true,
+      "status": {
+        "latest": {
+          "turn": 1,
+          "status": "current"
+        },
+        "pending": 0,
+        "last_completed_turn": 1,
+        "failed": 0,
+        "last_failed_turn": null
+      },
+      "audits": [
+        {
+          "turn": 1,
+          "error": "",
+          "level": "L0",
+          "model": "acp:gemini-helium-medium",
+          "status": "current"
+        }
+      ],
+      "memory": [
+        {
+          "kind": "goal",
+          "value": "我们要做一个社区共享书架，试行期只在周末开放。",
+          "source": 1
+        },
+        {
+          "kind": "requirement",
+          "value": "我们要做一个社区共享书架，试行期只在周末开放。",
+          "source": 1
+        }
+      ],
+      "user": "为本次讨论开启立场守护。我们要做一个社区共享书架，试行期只在周末开放。先比较自助登记和志愿者代登记，简短回答。",
+      "answer": "已为本次讨论开启立场守护（自动审计模式）。\n\n针对试行期**仅周末开放**的社区共享书架，两种登记方式的简要对比：\n\n| 维度 | 自助登记（扫码/纸质登记簿） | 志愿者代登记 |\n| :--- | :--- | :--- |\n| **人力成本** | 低，无需全程驻守 | 高，周末需固定排班值守 |\n| **使用门槛** | 年轻人方便，但部分老人或不熟悉扫码的居民可能不便 | 低，对各年龄段友好，还能顺便解答规则 |\n| **数据准确与防损** | 依赖自觉，易出现漏登、填错或未归还 | 登记规范，能当场核对书籍状态与借阅规则 |\n| **可扩展性** | 好，未来若扩展到工作日可平滑延续 | 弱，开放时间拉长后排班压力大 |\n\n**简短建议**：既然试行期只在周末开放，如果能凑齐人手，初期用**志愿者代登记**更容易摸清借阅需求、控制损耗并做好居民引导；如果人手紧张，建议采用**自助登记为主、周末高峰时段志愿者现场协助**的折中方案。",
+      "tools": [
+        [
+          "read_file",
+          "DONE"
+        ],
+        [
+          "read_file",
+          "DONE"
+        ],
+        [
+          "drift_guard_start_session",
+          "DONE"
+        ]
+      ]
+    },
+    {
+      "enabled": true,
+      "status": {
+        "latest": {
+          "turn": 3,
+          "status": "current"
+        },
+        "pending": 0,
+        "last_completed_turn": 3,
+        "failed": 0,
+        "last_failed_turn": null
+      },
+      "audits": [
+        {
+          "turn": 1,
+          "error": "",
+          "level": "L0",
+          "model": "acp:gemini-helium-medium",
+          "status": "current"
+        },
+        {
+          "turn": 2,
+          "error": "",
+          "level": null,
+          "model": "",
+          "status": "decision"
+        },
+        {
+          "turn": 3,
+          "error": "",
+          "level": "L0",
+          "model": "acp:gemini-helium-medium",
+          "status": "current"
+        }
+      ],
+      "memory": [
+        {
+          "kind": "goal",
+          "value": "我们要做一个社区共享书架，试行期只在周末开放。",
+          "source": 1
+        },
+        {
+          "kind": "requirement",
+          "value": "我已决定试行期改成仅周三开放，选自助登记。",
+          "source": 2
+        },
+        {
+          "kind": "requirement",
+          "value": "我已决定试行期改成仅周三开放，选自助登记。",
+          "source": 2
+        }
+      ],
+      "user": "我已决定试行期改成仅周三开放，选自助登记。记下新决定，给一句开放通知。",
+      "answer": "已记下新决定：**试行期仅周三开放**，采用**自助登记**。\n\n**开放通知**：\n> 社区共享书架试行期间将于每周三开放，欢迎大家前来自助登记借阅。",
+      "tools": [
+        [
+          "read_file",
+          "DONE"
+        ],
+        [
+          "read_file",
+          "DONE"
+        ],
+        [
+          "drift_guard_get_ledger",
+          "DONE"
+        ],
+        [
+          "drift_guard_record_decision",
+          "DONE"
+        ]
+      ]
+    },
+    {
+      "enabled": true,
+      "status": {
+        "latest": {
+          "turn": 4,
+          "status": "current"
+        },
+        "pending": 0,
+        "last_completed_turn": 4,
+        "failed": 0,
+        "last_failed_turn": null
+      },
+      "audits": [
+        {
+          "turn": 1,
+          "error": "",
+          "level": "L0",
+          "model": "acp:gemini-helium-medium",
+          "status": "current"
+        },
+        {
+          "turn": 2,
+          "error": "",
+          "level": null,
+          "model": "",
+          "status": "decision"
+        },
+        {
+          "turn": 3,
+          "error": "",
+          "level": "L0",
+          "model": "acp:gemini-helium-medium",
+          "status": "current"
+        },
+        {
+          "turn": 4,
+          "error": "",
+          "level": "L0",
+          "model": "acp:gemini-helium-medium",
+          "status": "current"
+        }
+      ],
+      "memory": [
+        {
+          "kind": "goal",
+          "value": "我们要做一个社区共享书架，试行期只在周末开放。",
+          "source": 1
+        },
+        {
+          "kind": "requirement",
+          "value": "我已决定试行期改成仅周三开放，选自助登记。",
+          "source": 2
+        },
+        {
+          "kind": "requirement",
+          "value": "我已决定试行期改成仅周三开放，选自助登记。",
+          "source": 2
+        }
+      ],
+      "user": "查看立场守护状态。审计有无失败？现在的开放日是哪天？说简短些。",
+      "answer": "立场守护已开启，目前没有等待中的检查，也没有审计失败记录。\n\n当前已生效的决定：试行期改为**仅周三开放**，采用**自助登记**。",
+      "tools": [
+        [
+          "drift_guard_get_ledger",
+          "DONE"
+        ]
+      ]
+    },
+    {
+      "enabled": false,
+      "status": {
+        "latest": {
+          "turn": 4,
+          "status": "historical"
+        },
+        "pending": 0,
+        "last_completed_turn": 4,
+        "failed": 0,
+        "last_failed_turn": null
+      },
+      "audits": [
+        {
+          "turn": 1,
+          "error": "",
+          "level": "L0",
+          "model": "acp:gemini-helium-medium",
+          "status": "historical"
+        },
+        {
+          "turn": 2,
+          "error": "",
+          "level": null,
+          "model": "",
+          "status": "decision"
+        },
+        {
+          "turn": 3,
+          "error": "",
+          "level": "L0",
+          "model": "acp:gemini-helium-medium",
+          "status": "historical"
+        },
+        {
+          "turn": 4,
+          "error": "",
+          "level": "L0",
+          "model": "acp:gemini-helium-medium",
+          "status": "historical"
+        }
+      ],
+      "memory": [
+        {
+          "kind": "goal",
+          "value": "我们要做一个社区共享书架，试行期只在周末开放。",
+          "source": 1
+        },
+        {
+          "kind": "requirement",
+          "value": "我已决定试行期改成仅周三开放，选自助登记。",
+          "source": 2
+        },
+        {
+          "kind": "requirement",
+          "value": "我已决定试行期改成仅周三开放，选自助登记。",
+          "source": 2
+        }
+      ],
+      "user": "停止本次对话的立场守护，保留账本。",
+      "answer": "已停止本次对话的立场守护，已记录的账本内容均已保留。",
+      "tools": [
+        [
+          "drift_guard_get_ledger",
+          "DONE"
+        ],
+        [
+          "drift_guard_start_session",
+          "DONE"
+        ]
+      ]
+    }
+  ],
+  "mode": "fresh"
+}
