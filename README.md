@@ -11,7 +11,7 @@ Drift-Guard 是一个对话观察原型。当你和 AI 讨论的重心悄悄改�
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/observer-story.small.dark.png">
     <source media="(max-width: 600px)" srcset="docs/assets/observer-story.small.png">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/observer-story.dark.png">
-    <img alt="一只蓝色字符组成的蝴蝶飞出网页选框。提醒示意：你原本想做个网站。这几轮，你们在聊什么样的画面会打动你。" src="docs/assets/observer-story.png" width="100%">
+    <img alt="一只蓝色字符组成的蝴蝶飞出网页选框。提醒示意。聊网站时，你说过“别人点进来，能很快看懂我做过什么就行。”" src="docs/assets/observer-story.png" width="100%">
   </picture>
 </a>
 

@@ -11,7 +11,7 @@ Drift-Guard is a conversation observer prototype. When a discussion with AI quie
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/observer-story.en.small.dark.png">
     <source media="(max-width: 600px)" srcset="docs/assets/observer-story.en.small.png">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/observer-story.en.dark.png">
-    <img alt="A blue butterfly extends beyond a selection box. A private reminder illustrates the shift from building a website to discovering what catches your eye." src="docs/assets/observer-story.en.png" width="100%">
+    <img alt="A blue butterfly extends beyond a selection box. An illustrative reminder quotes the original brief. “I just want people to see what I’ve worked on as soon as they land here.”" src="docs/assets/observer-story.en.png" width="100%">
   </picture>
 </a>
 

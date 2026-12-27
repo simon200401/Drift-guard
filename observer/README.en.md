@@ -8,7 +8,7 @@ The observer is an experimental companion for open-ended conversations with AI. 
 
 *Illustrative design scenario. The exchange and sample hint below are separate from the 31 recorded synthetic conversations.*
 
-You want a personal site so someone can quickly see your work. The first version is functional, but it looks like a template. The assistant suggests trying the same project in two different layouts.
+You start with a brief for your personal site. “I just want people to see what I’ve worked on as soon as they land here.” The first version works, but it looks like a template. The assistant suggests trying the same project in two different layouts.
 
 > **You**　I like the second one. I just noticed that a few of my favorite book covers look like this, too.
 >
@@ -18,7 +18,7 @@ At this point, staying quiet makes sense. Book covers and photographs may help s
 
 A few exchanges later, you are sorting posters, testing counterexamples and trying to explain your preferences. What counts as progress has shifted. A possible private reminder would be:
 
-> You set out to build a portfolio site. The last few turns have been about what draws you to certain images, from book covers to photographs.
+> You said this about your site. “I just want people to see what I’ve worked on as soon as they land here.”
 
 You may go back to the site with a new idea. You may decide, “Let’s leave the site for now. I want to explore this.” Both are reasonable. If you choose the latter, the observer should respect that choice in later turns. The original goal remains available for reference.
 
