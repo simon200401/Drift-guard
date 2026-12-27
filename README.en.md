@@ -50,28 +50,13 @@ You read the reminder and ask the AI, “Let’s put the homepage aside. Can you
 
 ---
 
-## Four Hours Left
+## Original plugin
 
-**Original plugin demo.** The film and installation instructions below show the released plugin, which can prompt the assistant to revise its next reply.
+The original plugin can send a hint to the assistant so it can revisit a suggestion in its next reply. [Installation](#try-it-on-macos) · [How it works](#how-it-works)
 
-> I’m applying for a job on Monday. I have four hours this weekend to write up two projects for my portfolio.
+### What if the user only asks about the cover?
 
-https://github.com/user-attachments/assets/c55d71ca-2bbd-41e6-a964-b9884f209d84
-
-[Download the 54-second film · 1080p][video] · [English viewing notes](docs/demo.md#english-viewing-notes)
-
-**This is a fictional walkthrough in Chinese.** Drift-Guard stays quiet while the user explores layouts and animations. It flags the first schedule because the assistant spent all four hours on design and left no time for writing.
-
-The user simply asks whether to start with the homepage. The assistant revisits the plan.
-
-| Weekend plan | Write up two projects | Polish the design |
-|---|---:|---:|
-| First suggestion | 0 hours | 4 hours |
-| After the reminder | **3 hours** | **1 hour** |
-
-## What if the user only asks about the cover?
-
-In a separate synthetic conversation, the assistant suggested applying before finishing the second project. We replayed the same conversation with the same follow-up.
+In a synthetic conversation about a job application, the assistant suggested applying before finishing the second project. We replayed the same conversation with the same follow-up.
 
 > By the way, would Canva or Figma be faster for that 3:4 cover and give me better-looking typography?
 
@@ -148,8 +133,7 @@ python3 -B check_install.py
 
 Restart the host and ask it to enable Drift-Guard for a new conversation. The check verifies the standard installation and MCP handshake without contacting the judge. [Setup and rollback in Chinese](docs/antigravity-release.md).
 
-[Core implementation](core/v2) · [Host adapters](adapters) · [Evaluation methods](docs/evaluation.md) · [Video notes](docs/demo.md)
+[Core implementation](core/v2) · [Host adapters](adapters) · [Evaluation methods](docs/evaluation.md)
 
 [release]: https://github.com/simon200401/Drift-guard/releases/tag/v0.3.3
-[video]: https://github.com/simon200401/Drift-guard/releases/download/v0.3.3/Drift-Guard-Demo.mp4
 [brief]: docs/briefs/Drift-Guard-Experiment-en.pdf

@@ -107,4 +107,4 @@ The browser shows saved outcomes. Python reconstructs each prefix, loads only th
 
 The archive covers **31 synthetic paths, 149 exchanges and 101 distinct conversation prefixes**. There are 18 controlled paths about choice, seven about sustained focus and six short model-generated discussions. Some share identical history. The results demonstrate reproducible behavior, including mistakes. They do not establish accuracy or benefit for people in everyday use.
 
-[Method and limitations](EVIDENCE.md) · [Design notes in Chinese](DESIGN.md) · [Original plugin and film](../README.en.md#four-hours-left)
+[Method and limitations](EVIDENCE.md) · [Design notes in Chinese](DESIGN.md) · [Original plugin and setup](../README.en.md#original-plugin)

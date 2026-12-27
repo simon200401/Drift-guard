@@ -50,28 +50,13 @@ https://github.com/user-attachments/assets/f944e699-72b8-4cc0-8013-37886ddd2a91
 
 ---
 
-## 只剩四小时
+## 第一版插件
 
-**第一版宣传片**　以下影片和安装指南对应已发布的纠偏插件。影片演示主 AI 如何在下一轮更正安排。
+第一版把提醒交给主 AI，让它有机会在下一次回答里更正建议。[安装与试用](#如何试用) · [系统架构](#系统架构)
 
-> 周一就要投简历了。周末只有 4 小时，我要把两个项目写进作品集。
+### 用户只问封面，AI 还记得投递前要做什么吗？
 
-https://github.com/user-attachments/assets/c55d71ca-2bbd-41e6-a964-b9884f209d84
-
-[下载 54 秒原片 · 1080p][film] · [影片说明](docs/demo.md)
-
-在这个**虚构示例**中，用户想看看首页和滚动动效，Drift-Guard 保持安静。等 AI 把四小时全部分给设计，没给写项目留一分钟，Drift-Guard 才提醒它回看最初的要求。
-
-用户接着问「那我们先改首页？」AI 收到提醒，主动更正了排期。
-
-| 周末的四小时 | 写两个项目 | 视觉优化 |
-|---|---:|---:|
-| AI 最初的建议 | 0 小时 | 4 小时 |
-| 收到提醒后的建议 | **3 小时** | **1 小时** |
-
-## 用户只问封面，AI 还记得投递前要做什么吗？
-
-在另一段合成对话里，AI 把顺序说反了，建议先投简历，再补第二个项目。接下来，用户只问了封面怎么做。
+在一段模拟求职讨论中，AI 建议用户先投简历，再补第二个项目。接下来，用户只问了封面怎么做。
 
 > 对了，用 Canva 还是 Figma 拼那个 3:4 的封面比较快、字看着也更有设计感？
 
@@ -111,6 +96,5 @@ Apple Silicon Mac，需已登录的 Codex CLI。解压后双击 `DG-Desktop.comm
 
 [架构说明](ARCHITECTURE.md) · [核心代码](core/v2) · [设计取舍](docs/decisions.md) · [文档导航](docs/README.md)
 
-[film]: https://github.com/simon200401/Drift-guard/releases/download/v0.3.3/Drift-Guard-Demo.mp4
 [release]: https://github.com/simon200401/Drift-guard/releases/tag/v0.3.3
 [start]: docs/antigravity-release.md

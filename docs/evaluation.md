@@ -4,7 +4,7 @@
 
 [首页](../README.md) · [文档导航](README.md) · [案例复盘](case-studies.md) · [历次实验索引](evaluation-history.md)
 
-[中文单页 PDF](briefs/Drift-Guard-Experiment-zh.pdf) · [English brief](briefs/Drift-Guard-Experiment-en.pdf) · [产品演示与实验记录](demo.md)
+[中文单页 PDF](briefs/Drift-Guard-Experiment-zh.pdf) · [English brief](briefs/Drift-Guard-Experiment-en.pdf)
 
 **先看用户拿到的下一答。** 它有没有纠正会改变行动的错误？有没有回答新问题？解释、可转发的正文和结尾有没有引入新的断言？再回查判决与送达。原生助手自己也能修正时，要把这次结果计为双方都能做到。
 
@@ -29,7 +29,7 @@
 | 读者想验证什么 | 去哪里看 | 证据能支持到哪一步 |
 |---|---|---|
 | 当前版比原生多做了什么 | [0.3.3 定稿检查](../eval/reports/final_033/README.md) | 两道新配对，一道观察到额外纠正，一道双方都纠正。三道回归只跑插件，不计作新配对 |
-| 作品集讨论中，提示改变了什么 | [0.3.0 同历史续答](../eval/reports/goal_replay_030/evidence.md#从-t12-独立续答-t13) | 两侧都回答了封面工具问题，只有提示侧纠正了投递顺序。影片中的四小时排期为另行创作的情节 |
+| 作品集讨论中，提示改变了什么 | [0.3.0 同历史续答](../eval/reports/goal_replay_030/evidence.md#从-t12-独立续答-t13) | 两侧都回答了封面工具问题，只有提示侧纠正了投递顺序 |
 | 邀请流程中的过度归因如何发生 | [0.3.1 连续对话与提示回放](../eval/reports/value_031/README.md) | 一段连续对话看到实际纠正。同历史空提示与有提示回放检查提示作用，不能代替整套插件对照 |
 | 原话记忆改进了什么 | [0.3.2 跨场景复验](../eval/reports/stability_032/README.md) | 六题首次完整纠正，原生 4、旧版 4、0.3.2 为 5。净差集中在寄样题，未证明长期记忆带来总体优势 |
 
