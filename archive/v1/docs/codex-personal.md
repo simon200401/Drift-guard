@@ -26,7 +26,7 @@
 
 ```bash
 git clone https://github.com/simon200401/Drift-guard.git
-cd Drift-guard
+cd Drift-guard/archive/v1
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install 'pydantic>=2.8' 'python-dotenv>=1.0.1' 'httpx>=0.27'

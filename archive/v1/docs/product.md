@@ -1,6 +1,6 @@
 # 当 AI 参与决策，哪些偏差值得纠正？
 
-本文记录第一版纠偏插件。关于 AI 没有犯错、双方却一起深入局部时，用户是否需要看一眼全局，见[新方向的产品设计](../observer/DESIGN.md)。
+本文记录第一版纠偏插件。关于 AI 没有犯错、双方却一起深入局部时，用户是否需要看一眼全局，见[新方向的产品设计](../../../observer/DESIGN.md)。
 
 [首页](../README.md) · [文档导航](README.md) · [案例复盘](case-studies.md) · [Codex 试用](codex-personal.md) · [Antigravity 试用](antigravity-release.md)
 

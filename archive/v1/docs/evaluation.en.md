@@ -1,6 +1,6 @@
 # Drift-Guard evaluation notes
 
-These results cover the original assistant-facing plugin. For private, user-facing reminders, see the [observer replay and limitations](../observer/README.en.md).
+These results cover the original assistant-facing plugin. For private, user-facing reminders, see the [observer replay and limitations](../../../observer/README.en.md).
 
 [Home](../README.en.md) · [Full evaluation in Chinese](evaluation.md) · [Experiment brief](briefs/Drift-Guard-Experiment-en.pdf)
 

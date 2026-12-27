@@ -1,6 +1,6 @@
 # 怎样判断一次纠偏有没有用？
 
-这里检验第一版插件怎样改变主 AI 的下一答。新方向关注用户在当时能否多看见一项有用的取舍，见[用户侧提醒的独立记录](../observer/EVIDENCE.md)。
+这里检验第一版插件怎样改变主 AI 的下一答。新方向关注用户在当时能否多看见一项有用的取舍，见[用户侧提醒的独立记录](../../../observer/EVIDENCE.md)。
 
 [首页](../README.md) · [文档导航](README.md) · [案例复盘](case-studies.md) · [历次实验索引](evaluation-history.md)
 
@@ -66,7 +66,7 @@
 
 ## 离线复核
 
-在仓库根目录使用[已装好依赖的环境](antigravity-release.md#准备环境)。这些命令读取冻结结果或运行隔离测试，不重新请求模型。
+在第一版目录 `archive/v1/` 使用[已装好依赖的环境](antigravity-release.md#准备环境)。这些命令读取冻结结果或运行隔离测试，不重新请求模型。
 
 ```bash
 python3 -B eval/reports/codex_sol_pilot/verify.py

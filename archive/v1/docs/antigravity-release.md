@@ -18,7 +18,7 @@
 
 ```bash
 git clone https://github.com/simon200401/Drift-guard.git
-cd Drift-guard
+cd Drift-guard/archive/v1
 ```
 
 创建独立环境并安装依赖。插件会记录源码和解释器的绝对路径，因此两者在安装后都要保留。

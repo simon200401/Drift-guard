@@ -95,7 +95,7 @@ Antigravity 安装时选择 `--with-hooks --v2`，安装器只在插件内给 MC
 
 [0.3.3 安装与回退](antigravity-release.md)说明如何备份插件、固定模型并验证实际运行记录。
 
-从仓库根目录预览安装。移除 `--dry-run` 会替换同名插件的配置与指引，默认安装命令仍走原协议。账本目录隔离。切换前结束正在运行的对话审计，切换后重新加载宿主插件。
+从第一版目录 `archive/v1/` 预览安装。移除 `--dry-run` 会替换同名插件的配置与指引，默认安装命令仍走原协议。账本目录隔离。切换前结束正在运行的对话审计，切换后重新加载宿主插件。
 
 ```bash
 python3 -B install.py --target antigravity --with-hooks --v2 --pin-agy-judge --dry-run

@@ -108,7 +108,7 @@ sequenceDiagram
 | Gemini CLI | BeforeAgent 提供建议，AfterAgent 同步审计。安装目标为 `gemini` |
 | Codex CLI | Stop 同步审计。L1 通过 Skill 读取，L2/L3 可由 Stop 展示。安装目标为 `codex`，首次在 `/hooks` 确认信任 |
 
-[配置样例](../.env.example)中，进程环境变量优先，其次为用户目录下的 `~/.drift-guard/.env`，最后为仓库根目录的 `.env`。不要提交密钥、会话或真实日志。
+[配置样例](../.env.example)中，进程环境变量优先，其次为用户目录下的 `~/.drift-guard/.env`，最后为第一版根目录 `archive/v1/` 中的 `.env`。不要提交密钥、会话或真实日志。
 
 | 选项 | 作用 |
 | --- | --- |
