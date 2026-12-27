@@ -1,35 +1,41 @@
 # Drift-Guard
 
-**Give AI room to explore. Keep important decisions in your hands.**
+**The reminder is private. You choose what to explore next.**
 
-Drift-Guard is a conversation observer prototype. When a discussion with AI quietly changes focus, it can give you a private reminder of where you started.
+Drift-Guard is a conversation observer prototype. When you and an AI get absorbed in a question, it can offer a private reminder of how you got there.
 
-[简体中文](README.md) · [Story](observer/README.en.md) · [Replay](observer/README.en.md#run-the-replay) · [Code](observer/navigator/p0) · [Original plugin](#try-it-on-macos)
+[简体中文](README.md) · [Watch the film](#the-x-on-the-wing) · [Story](observer/README.en.md) · [Replay](observer/README.en.md#run-the-replay) · [Code](observer/navigator/p0) · [Original plugin](#try-it-on-macos)
 
-<a href="observer/README.en.md#building-a-site-and-discovering-your-taste">
+<a href="#the-x-on-the-wing">
   <picture>
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/observer-story.en.small.dark.png">
     <source media="(max-width: 600px)" srcset="docs/assets/observer-story.en.small.png">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/observer-story.en.dark.png">
-    <img alt="A blue butterfly extends beyond a selection box. An illustrative reminder quotes the original brief. “I just want people to see what I’ve worked on as soon as they land here.”" src="docs/assets/observer-story.en.png" width="100%">
+    <img alt="A portfolio mockup, a butterfly made of letters, and a typewriter. Drift-Guard privately traces how a search for website ideas led to typewriter art." src="docs/assets/observer-story.en.png" width="100%">
   </picture>
 </a>
 
+## The X on the Wing
+
+You set out to build a portfolio website. How did you end up learning to draw with a typewriter?
+
+https://github.com/user-attachments/assets/f944e699-72b8-4cc0-8013-37886ddd2a91
+
+**Concept film · 53.4 seconds · Chinese on-screen text**　[Download 1080p](https://github.com/simon200401/Drift-guard/releases/download/observer-film/Drift-Guard-Observer-1080p.mp4) · [Download 4K](https://github.com/simon200401/Drift-guard/releases/download/observer-film/Drift-Guard-Observer-4K.mp4) · [English viewing notes](observer/README.en.md#from-a-portfolio-site-to-typewriter-art)
+
+The conversation and reminder are fictional. We report the [31 synthetic replays](observer/EVIDENCE.md) separately.
+
 ## What if the AI did nothing wrong?
 
-You sit down with AI to build a portfolio site. A question about the homepage layout turns into a more interesting one. **What kind of design feels like me?**
+You zoom in on a butterfly to test a feature on your homepage. The wings are made of letters. You ask how the artist did it. A few questions later, you and the AI are tracing the origins of typewriter art.
 
-The homepage works. It also feels like a template. The assistant suggests looking at designs you’ve saved. Soon you’re comparing book covers and photo crops, trying to understand why the empty space in one image makes you linger.
+Every step made sense. **It might never occur to you to ask for a recap.**
 
-That detour might be the best part of the project. **The point of a reminder is to let you choose it knowingly.**
+> **Drift-Guard**　We started out looking for website ideas. That butterfly led us to typewriter art.
 
-| Where the conversation goes | Intended behavior |
-|---|---|
-| Compare two layouts to see which makes the project easier to understand. | Stay quiet. The detail still serves the original purpose. |
-| Spend several exchanges finding patterns in the posters, photos and covers you love. | Offer one private comparison between the starting point and the current focus. |
-| “Let’s put the website aside. I want to understand my taste.” | Respect that choice. Keep exploring without nudging you back to the site. |
+You read the reminder and ask the AI, “Let’s put the homepage aside. Can you draw this recorder with letters?”
 
-You can always ask AI for a recap. The gap we’re exploring is the moment **before it occurs to you to ask.** The new prototype keeps the hint private. The main assistant never sees it, and you don’t need to reply. A timeline lets you trace the change back to the exact messages.
+**This time Drift-Guard stays quiet.** You’ve said what can wait and what you want to try. The AI receives only your message. You can ignore the reminder or open the timeline to revisit the original exchange.
 
 ## What can I try?
 
@@ -38,7 +44,7 @@ You can always ask AI for a recap. The gap we’re exploring is the moment **bef
 | [New user-facing observer](observer/README.en.md) | Replay 31 synthetic Chinese conversations offline. Inspect the evidence behind a reminder or a decision to stay quiet. No account required. Personal chats are not connected. |
 | [Original correction plugin](#try-it-on-macos) | Published trial packages. On supported hosts, the main assistant can receive a hint and correct its next reply. |
 
-**An example of a misread decision.** The design story above is illustrative. In a separate recorded comparison, the user replied “B” to two different questions. One asked which homepage to preview first. The other asked which navigation option to keep. An experimental variant caught the premature decision in the first conversation but also flagged the explicit choice in the second. We kept it out of the default path.
+**An example of a misread decision.** In one recorded comparison, the user replied “B” to two different questions. One asked which homepage to preview first. The other asked which navigation option to keep. An experimental variant caught the premature decision in the first conversation but also flagged the explicit choice in the second. We kept it out of the default path.
 
 [Same reply, different choice](observer/README.en.md#same-reply-different-choice) · [Design notes in Chinese](observer/DESIGN.md) · [Evidence and limitations](observer/EVIDENCE.md)
 

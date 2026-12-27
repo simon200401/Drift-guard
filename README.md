@@ -1,35 +1,41 @@
 # Drift-Guard · 立场守护
 
-**让 AI 自由探索，让你始终掌握重要决定。**
+**提醒只给你看。接下来聊什么，你来定。**
 
-Drift-Guard 是一个对话观察原型。当你和 AI 讨论的重心悄悄改变时，它可以私下提醒你一次。
+Drift-Guard 是一个对话观察原型。和 AI 聊得正投入时，它可以私下提醒你一次，让你看见讨论是怎么从最初的问题走到这里的。
 
-[English](README.en.md) · [案例](observer/README.md) · [离线回放](observer/README.md#自己试一遍) · [源码](observer/navigator/p0) · [首版插件](#如何试用)
+[English](README.en.md) · [看概念片](#蝶翼上的-x) · [案例](observer/README.md) · [离线回放](observer/README.md#自己试一遍) · [源码](observer/navigator/p0) · [首版插件](#如何试用)
 
-<a href="observer/README.md#从开发网站到探索审美">
+<a href="#蝶翼上的-x">
   <picture>
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/observer-story.small.dark.png">
     <source media="(max-width: 600px)" srcset="docs/assets/observer-story.small.png">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/observer-story.dark.png">
-    <img alt="一只蓝色字符组成的蝴蝶飞出网页选框。提醒示意。聊网站时，你说过“别人点进来，能很快看懂我做过什么就行。”" src="docs/assets/observer-story.png" width="100%">
+    <img alt="从做个人网站到聊打字机艺术。Drift-Guard 把最初的建站目的和当前讨论放到了一起。" src="docs/assets/observer-story.png" width="100%">
   </picture>
 </a>
 
+## 蝶翼上的 X
+
+本来在做个人网站，怎么聊起了打字机艺术？
+
+https://github.com/user-attachments/assets/f944e699-72b8-4cc0-8013-37886ddd2a91
+
+**产品概念片 · 53.4 秒**　[下载 1080p](https://github.com/simon200401/Drift-guard/releases/download/observer-film/Drift-Guard-Observer-1080p.mp4) · [下载 4K](https://github.com/simon200401/Drift-guard/releases/download/observer-film/Drift-Guard-Observer-4K.mp4) · [逐段看判断依据](observer/README.md#从个人网站到打字机艺术)
+
+片中作品、对话和提醒均为情境演示。[31 条合成对话的回放结果](observer/EVIDENCE.md)单独记录。
+
 ## 如果 AI 没有犯错，为什么还需要提醒？
 
-你想和 AI 一起开发个人网站。聊着聊着，“首页怎么排”变成了另一个问题——**我到底喜欢什么样的设计？**
+放大蝴蝶是为了试首页的交互。发现翅膀是字母排出来的，顺口问一句怎么画，也很自然。再往下，你和 AI 已经聊起了这种艺术形式的来历。
 
-首页已经能用了，你却觉得它“像个模板，不像我”。AI 建议看看你收藏的作品。你们从两版首页聊到一本书的封面，又从照片的裁切聊到为什么有些留白让人想多看一眼。
+每一步都接得上。**聊得正投入时，你可能想不到要停下来问一句「我们是怎么聊到这儿的？」**
 
-也许摸清自己的审美，比今天做完首页更有收获。**你可以选择继续聊下去。重要的是，你知道自己正在做这个选择。**
+> **Drift-Guard**　本来是给个人网站找设计参考，顺着这只蝴蝶，一路聊到了打字机艺术。
 
-| 同一段讨论 | 预期回应 |
-|---|---|
-| 比较两种排版，看看访客能否读懂项目 | 安静。细节仍在帮你解决原来的问题。 |
-| 接连比较摄影、海报和书封，开始归纳自己的审美偏好 | 私下提醒一次，让你看见讨论重心的变化。 |
-| 你说“网站先放放，我就想弄清楚自己喜欢什么” | 尊重新选择。继续探索时，不反复催你回去做网站。 |
+你看完提醒，接着对 AI 说「首页先放放。能用字母画这台录音机吗？」
 
-想复盘时，你可以直接请 AI 总结。更难的是，**聊得正投入时，你可能想不到要问。** 这时，一句只给你看的提醒就够了。你无须回复，主 AI 也收不到提示。想了解来龙去脉，再沿时间线回到原话。
+**这次，Drift-Guard 保持安静。** 你已经说了要把什么放一放，也选好了眼下想试的事。AI 只收到你发出的消息。你无需回应提醒，想回看时可以沿时间线找到当时的原话。
 
 ## 现在能体验什么？
 
@@ -38,7 +44,7 @@ Drift-Guard 是一个对话观察原型。当你和 AI 讨论的重心悄悄改�
 | [新方向 · 用户侧提醒原型](observer/README.md) | 31 条合成对话，可逐轮查看提醒、静默和依据。离线回放无需账号，尚未开放日常会话接入。 |
 | [第一版 · AI 纠偏插件](#如何试用) | 已发布的试用包。在受支持的宿主里，把仍有效的建议交给主 AI，让它有机会在下一答更正。 |
 
-**原型也会误读你的决定。** 上面的审美探索是设计示意。在另一组有记录的合成对话里，AI 分别问“先预览哪种首页”和“正式只留哪个入口”，用户都回了“B”。实验方案看出了第一种情况里 AI 定案过早，却在第二种情况里也给出了本可省去的提示。这个反例是我们保留原型、暂缓替换判断逻辑的原因之一。
+**原型也会误读你的决定。** 在一组合成回放里，AI 分别问“先预览哪种首页”和“正式只留哪个入口”，用户都回了“B”。实验方案看出了第一种情况里 AI 定案过早，却在第二种情况里也给出了本可省去的提示。这个反例是我们保留原型、暂缓替换判断逻辑的原因之一。
 
 [同一句 B 的两种含义](observer/README.md#同一句-b-的两种含义) · [产品设计与实现](observer/DESIGN.md) · [验证方法、结果与反例](observer/EVIDENCE.md)
 
