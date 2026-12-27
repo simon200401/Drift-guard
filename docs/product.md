@@ -1,5 +1,7 @@
 # 当 AI 参与决策，哪些偏差值得纠正？
 
+本文记录第一版纠偏插件。关于 AI 没有犯错、双方却一起深入局部时，用户是否需要看一眼全局，见[新方向的产品设计](../observer/DESIGN.md)。
+
 [首页](../README.md) · [文档导航](README.md) · [案例复盘](case-studies.md) · [Codex 试用](codex-personal.md) · [Antigravity 试用](antigravity-release.md)
 
 产品经理让 AI 起草评审发言时，通常已经讨论过几轮。用户说了哪些事实、助手提出了哪些推断、双方决定了什么，可能只差几个字。把“愿意帮忙”写成“已经在办”，就足以改变收件人的预期。

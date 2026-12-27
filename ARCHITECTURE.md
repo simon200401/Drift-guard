@@ -1,5 +1,7 @@
 # Drift-Guard 系统架构
 
+本文介绍第一版插件。新方向独立阅读对话，把提醒留给用户，见[观察原型架构](observer/DESIGN.md#从原话到提醒)和[判断代码](observer/navigator/p0/transition.py)。
+
 [首页](README.md) · [文档导航](docs/README.md) · [产品取舍](docs/decisions.md) · [v2 协议](docs/ledger-v2.md) · [Codex 个人版](docs/codex-personal.md) · [Antigravity](docs/antigravity-release.md)
 
 主助手生成面向用户的回复。独立裁判读取这段回复、用户原话和有效记忆，判断是否还有实质问题。程序验证记忆变更，控制建议何时能被领取。下一答由主助手结合用户的新消息组织。

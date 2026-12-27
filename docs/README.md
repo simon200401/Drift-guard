@@ -1,5 +1,9 @@
 # Drift-Guard 文档
 
+**新方向 · 让用户看见讨论怎样变化**　[对话原型与离线回放](../observer/README.md) · [产品取舍](../observer/DESIGN.md) · [实验结果及反例](../observer/EVIDENCE.md) · [English](../observer/README.en.md)
+
+## 第一版 · 让主 AI 在下一答更正
+
 [DeepSeek Harness 与 Kimi Work 桌面试用](desktop-trial.md) · [实机记录与证据边界](desktop-evidence.md)
 
 [项目首页](../README.md) · [English](../README.en.md) · [演示](demo.md) · [实验单页](briefs/Drift-Guard-Experiment-zh.pdf) · [Codex 个人试用](codex-personal.md) · [Antigravity 试用](antigravity-release.md)

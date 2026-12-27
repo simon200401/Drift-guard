@@ -1,5 +1,7 @@
 # 怎样判断一次纠偏有没有用？
 
+这里检验第一版插件怎样改变主 AI 的下一答。新方向关注用户在当时能否多看见一项有用的取舍，见[用户侧提醒的独立记录](../observer/EVIDENCE.md)。
+
 [首页](../README.md) · [文档导航](README.md) · [案例复盘](case-studies.md) · [历次实验索引](evaluation-history.md)
 
 [中文单页 PDF](briefs/Drift-Guard-Experiment-zh.pdf) · [English brief](briefs/Drift-Guard-Experiment-en.pdf) · [产品演示与实验记录](demo.md)

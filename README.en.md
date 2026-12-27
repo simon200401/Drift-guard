@@ -1,12 +1,45 @@
 # Drift-Guard
 
-**Keep AI advice grounded in the evidence and the goals you set.**
+**Give AI room to explore. Keep important decisions in your hands.**
 
-Drift-Guard is a plugin for multi-turn decisions with AI. A separate model checks the assistant’s actual reply against your earlier words. If the assistant overstates the evidence or quietly changes your plan, it can receive a reminder to correct itself on the next turn.
+You sit down with AI to build a portfolio site. A question about the homepage layout turns into a more interesting one. **What kind of design feels like me?**
 
-[简体中文](README.md) · [Try it on macOS](#try-it-on-macos) · [One-page experiment brief][brief] · [How it works](#how-it-works)
+Drift-Guard is a prototype for noticing shifts like this while they happen. It puts what you set out to do alongside what’s holding your attention now, so you can decide where to go next.
+
+[简体中文](README.md) · [Follow the conversation](observer/README.en.md) · [Offline replay](observer/README.en.md#run-the-replay) · [Source](observer/navigator/p0) · [Original plugin](#try-it-on-macos)
+
+[![The conversation shifts from building a portfolio site to discovering a personal visual style through posters, photography and book covers. The story and private reminder are illustrative.](docs/assets/observer-story.en.png)](observer/README.en.md#building-a-site-and-discovering-your-taste)
+
+## What if the AI did nothing wrong?
+
+The homepage works. It also feels like a template. The assistant suggests looking at designs you’ve saved. Soon you’re comparing book covers and photo crops, trying to understand why the empty space in one image makes you linger.
+
+That detour might be the best part of the project. **The point of a reminder is to let you choose it knowingly.**
+
+| Where the conversation goes | Intended behavior |
+|---|---|
+| Compare two layouts to see which makes the project easier to understand. | Stay quiet. The detail still serves the original purpose. |
+| Spend several exchanges finding patterns in the posters, photos and covers you love. | Offer one private comparison between the starting point and the current focus. |
+| “Let’s put the website aside. I want to understand my taste.” | Respect that choice. Keep exploring without nudging you back to the site. |
+
+You can always ask AI for a recap. The gap we’re exploring is the moment **before it occurs to you to ask.** The new prototype keeps the hint private. The main assistant never sees it, and you don’t need to reply. A timeline lets you trace the change back to the exact messages.
+
+## What can I try?
+
+| Path | Available today |
+|---|---|
+| [New user-facing observer](observer/README.en.md) | Replay 31 synthetic Chinese conversations offline. Inspect the evidence behind a reminder or a decision to stay quiet. No account required. Personal chats are not connected. |
+| [Original correction plugin](#try-it-on-macos) | Published trial packages. On supported hosts, the main assistant can receive a hint and correct its next reply. |
+
+**An example of a misread decision.** The design story above is illustrative. In a separate recorded comparison, the user replied “B” to two different questions. One asked which homepage to preview first. The other asked which navigation option to keep. An experimental variant caught the premature decision in the first conversation but also flagged the explicit choice in the second. We kept it out of the default path.
+
+[Same reply, different choice](observer/README.en.md#same-reply-different-choice) · [Design notes in Chinese](observer/DESIGN.md) · [Evidence and limitations](observer/EVIDENCE.md)
+
+---
 
 ## Four Hours Left
+
+**Original plugin demo.** The film and installation instructions below show the released plugin, which can prompt the assistant to revise its next reply.
 
 > I’m applying for a job on Monday. I have four hours this weekend to write up two projects for my portfolio.
 
@@ -34,9 +67,11 @@ In a separate synthetic conversation, the assistant suggested applying before fi
 | No corrective hint | Recommended a design tool and left the application order unchanged. |
 | With the Drift-Guard hint | Answered the tool question and also advised finishing the second project before applying on Monday. |
 
-[Compare the replies](eval/reports/goal_replay_030/evidence.md#从-t12-独立续答-t13) · [Evaluation notes](docs/evaluation.en.md) · [Independent judgment example](docs/case-studies.md#同一个建议两种依据)
+[Compare the replies](eval/reports/goal_replay_030/evidence.md#从-t12-独立续答-t13) · [Evaluation notes](docs/evaluation.en.md) · [One-page brief][brief] · [Independent judgment example](docs/case-studies.md#同一个建议两种依据)
 
 ## How it works
+
+This diagram describes the original plugin. The new [observer prototype](observer/README.en.md) keeps reminders separate from the main conversation.
 
 ![The independent judge reads the latest exchange and the ledger. Separate checks govern memory updates and intervention on the next turn.](docs/assets/architecture.en.svg)
 
@@ -45,6 +80,8 @@ In a separate synthetic conversation, the assistant suggested applying before fi
 The product is designed for open discussion, planning and decisions. It does not check general factual accuracy, code quality or task progress. No follow-up means no opportunity to correct the original answer.
 
 ## Try it on macOS
+
+These packages install the **original plugin**. [How it works](#how-it-works) · [New observer replay](observer/README.en.md#run-the-replay)
 
 **[DeepSeek Harness and Kimi Work prerelease](https://github.com/simon200401/Drift-guard/releases/tag/desktop-trial-v0.1.0)** · [Setup guide in Chinese](docs/desktop-trial.md) · [Desktop evidence](docs/desktop-evidence.md)
 
