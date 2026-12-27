@@ -104,9 +104,18 @@
 
 ## 自己试一遍
 
-**只想看产品判断**　下载 [preview.html](preview.html) 后在浏览器本地打开。在 GitHub 文件页点右上角下载原始文件的按钮即可。文件包含全部 31 条合成对话，不需启动服务、访问账号或安装应用。选择一段讨论，先隐藏判断自己读，再对照原型和实验方案。左右方向键可以翻轮次。
+**离线查看**　在 [preview.html](preview.html) 文件页点右上角的下载按钮，用浏览器打开保存的文件。无需安装、登录或启动服务。
 
-[![同一个 B 在两段网站讨论中的含义。离线回放页可以隐藏判断、逐轮查看双方原话，再展开提醒与证据。](../docs/assets/observer-replay.png)](preview.html)
+从“个人网站的文章分类”开始，切换“先看预览”和“正式选定”，留意同一句 B 所回应的问题。可以先隐藏判断，自己读完再点“对比判断”或“查看依据”。侧栏把 31 条记录归在 16 个话题下，支持搜索原话。用 ← → 逐轮回看。
+
+<a href="preview.html">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="../docs/assets/observer-replay.small.dark.png">
+    <source media="(max-width: 600px)" srcset="../docs/assets/observer-replay.small.png">
+    <source media="(prefers-color-scheme: dark)" srcset="../docs/assets/observer-replay.dark.png">
+    <img alt="离线回放中，先看预览与正式选定两个分支共用同一条短答 B。可以核对原话，也可以切换到两种判断的对比。" src="../docs/assets/observer-replay.png" width="100%">
+  </picture>
+</a>
 
 **想复现判断过程**　在仓库根目录运行以下命令。需要 macOS 或 Linux 和 Python 3.9 以上版本，只用标准库。
 

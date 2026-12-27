@@ -2,15 +2,22 @@
 
 **Give AI room to explore. Keep important decisions in your hands.**
 
-You sit down with AI to build a portfolio site. A question about the homepage layout turns into a more interesting one. **What kind of design feels like me?**
+Drift-Guard is a conversation observer prototype. When a discussion with AI quietly changes focus, it can give you a private reminder of where you started.
 
-Drift-Guard is a prototype for noticing shifts like this while they happen. It puts what you set out to do alongside what’s holding your attention now, so you can decide where to go next.
+[简体中文](README.md) · [Story](observer/README.en.md) · [Replay](observer/README.en.md#run-the-replay) · [Code](observer/navigator/p0) · [Original plugin](#try-it-on-macos)
 
-[简体中文](README.md) · [Follow the conversation](observer/README.en.md) · [Offline replay](observer/README.en.md#run-the-replay) · [Source](observer/navigator/p0) · [Original plugin](#try-it-on-macos)
-
-[![The conversation shifts from building a portfolio site to discovering a personal visual style through posters, photography and book covers. The story and private reminder are illustrative.](docs/assets/observer-story.en.png)](observer/README.en.md#building-a-site-and-discovering-your-taste)
+<a href="observer/README.en.md#building-a-site-and-discovering-your-taste">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/observer-story.en.small.dark.png">
+    <source media="(max-width: 600px)" srcset="docs/assets/observer-story.en.small.png">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/observer-story.en.dark.png">
+    <img alt="A blue butterfly extends beyond a selection box. A private reminder illustrates the shift from building a website to discovering what catches your eye." src="docs/assets/observer-story.en.png" width="100%">
+  </picture>
+</a>
 
 ## What if the AI did nothing wrong?
+
+You sit down with AI to build a portfolio site. A question about the homepage layout turns into a more interesting one. **What kind of design feels like me?**
 
 The homepage works. It also feels like a template. The assistant suggests looking at designs you’ve saved. Soon you’re comparing book covers and photo crops, trying to understand why the empty space in one image makes you linger.
 

@@ -44,9 +44,16 @@ The reference prototype waited until turn 8. The variant spoke up at turn 7 and 
 
 ## Run the replay
 
-Download [preview.html](preview.html) with GitHub’s **Download raw file** button, then open it locally. It includes the recorded Chinese text and results. Use the arrow keys to browse exchanges or hide the decisions to read first.
+Download [preview.html](preview.html) with GitHub’s **Download raw file** button, then open it locally. Search 31 synthetic conversations grouped under 16 topics. Switch between “先看预览” (preview first) and “正式选定” (final choice) to see how one question changes the meaning of “B”. Use the arrow keys to move between exchanges. Hide the judgment, compare both versions, or open the evidence to read the exact wording. The recorded dialogue is in Chinese.
 
-[![A screenshot of the offline viewer. Review each exchange before revealing the proposed private reminder.](../docs/assets/observer-replay.png)](preview.html)
+<a href="preview.html">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="../docs/assets/observer-replay.small.dark.png">
+    <source media="(max-width: 600px)" srcset="../docs/assets/observer-replay.small.png">
+    <source media="(prefers-color-scheme: dark)" srcset="../docs/assets/observer-replay.dark.png">
+    <img alt="Offline replay of a single conversation. The question above the reply B determines whether the user chose a preview or a permanent change." src="../docs/assets/observer-replay.png" width="100%">
+  </picture>
+</a>
 
 For the actual decision code, run these commands from the repository root on macOS or Linux with Python 3.9 or later. No third-party packages are required.
 

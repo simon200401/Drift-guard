@@ -2,15 +2,22 @@
 
 **让 AI 自由探索，让你始终掌握重要决定。**
 
-你想和 AI 一起开发个人网站。聊着聊着，“首页怎么排”变成了另一个问题——**我到底喜欢什么样的设计？**
+Drift-Guard 是一个对话观察原型。当你和 AI 讨论的重心悄悄改变时，它可以私下提醒你一次。
 
-Drift-Guard 是一个讨论观察原型。它将最初的目的和眼前正在做的事放在一起，必要时私下提醒你一次。要不要继续，由你决定。
+[English](README.en.md) · [案例](observer/README.md) · [离线回放](observer/README.md#自己试一遍) · [源码](observer/navigator/p0) · [首版插件](#如何试用)
 
-[English](README.en.md) · [看这段讨论如何演变](observer/README.md) · [离线回放](observer/README.md#自己试一遍) · [原型源码](observer/navigator/p0) · [第一版插件](#如何试用)
-
-[![从搭个人网站到比较书封、海报和照片。Drift-Guard 提醒你，讨论已经从怎样展示作品转向探索个人审美。情境与提醒文案均为示意。](docs/assets/observer-story.png)](observer/README.md#从开发网站到探索审美)
+<a href="observer/README.md#从开发网站到探索审美">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/observer-story.small.dark.png">
+    <source media="(max-width: 600px)" srcset="docs/assets/observer-story.small.png">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/observer-story.dark.png">
+    <img alt="一只蓝色字符组成的蝴蝶飞出网页选框。提醒示意：你原本想做个网站。这几轮，你们在聊什么样的画面会打动你。" src="docs/assets/observer-story.png" width="100%">
+  </picture>
+</a>
 
 ## 如果 AI 没有犯错，为什么还需要提醒？
+
+你想和 AI 一起开发个人网站。聊着聊着，“首页怎么排”变成了另一个问题——**我到底喜欢什么样的设计？**
 
 首页已经能用了，你却觉得它“像个模板，不像我”。AI 建议看看你收藏的作品。你们从两版首页聊到一本书的封面，又从照片的裁切聊到为什么有些留白让人想多看一眼。
 
